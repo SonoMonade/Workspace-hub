@@ -11,14 +11,15 @@
   <link rel="stylesheet" href="./style.css">
 </head>
 <body>
-  <div class="workspace-wrapper" style="margin-left: 0;">
+  <div class="workspace-wrapper full-width-module">
     <header class="top-bar">
-      <a href="./index.html" class="btn">← Torna alla Dashboard</a>
-      <div class="top-actions">
-        <button type="button" class="btn btn-primary" id="exportTipografiaDocBtn"><span>Esporta Word / Google Docs</span></button>
-        <button type="button" class="btn" id="exportTipografiaCsvBtn">Esporta CSV</button>
-        <button type="button" class="btn" id="exportTipografiaJsonBtn">Esporta JSON</button>
-        <span class="badge">Archivi & Conoscenza</span>
+      <div class="top-bar-inner">
+        <a href="./index.html" class="btn btn-ghost">← Dashboard</a>
+        <div class="top-actions">
+          <button type="button" class="btn" id="exportTipografiaCsvBtn">CSV</button>
+          <button type="button" class="btn" id="exportTipografiaJsonBtn">JSON</button>
+          <button type="button" class="btn btn-primary" id="exportTipografiaDocBtn"><span>Esporta Word / Docs</span></button>
+        </div>
       </div>
     </header>
 
@@ -118,20 +119,20 @@
           <span class="meta-tag" id="typoMetricsSummary">148 × 210 mm | H1: 20.5pt | Body: 10.5pt</span>
         </div>
         <div style="width: 100%; overflow-x: auto; padding: 16px 0; display: flex; justify-content: center;">
-          <div id="typoLiveCanvas" style="border: 3px solid var(--color-primary); border-radius: 12px; background: var(--bg-canvas); transition: all 0.2s ease; overflow: hidden; display: flex; flex-direction: column;">
-            <div id="typoMarginBox" style="flex: 1; border: 2px dashed var(--color-secondary); border-radius: 6px; padding: 14px; display: flex; flex-direction: column; justify-content: space-between;">
+          <div id="typoLiveCanvas" style="border: 1.5px solid var(--color-ink); border-radius: 10px; background: var(--bg-surface); transition: all 0.2s ease; overflow: hidden; display: flex; flex-direction: column;">
+            <div id="typoMarginBox" style="flex: 1; border: 1px dashed var(--color-border-hover); border-radius: 6px; padding: 14px; display: flex; flex-direction: column; justify-content: space-between;">
               <div>
-                <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px; padding-bottom: 10px; margin-bottom: 14px; border-bottom: 3px solid var(--color-border);">
+                <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px; padding-bottom: 10px; margin-bottom: 14px; border-bottom: 1px solid var(--color-border);">
                   <span class="badge" id="previewPageBadge">148 × 210 mm</span>
                   <span class="meta-tag" id="previewGridBadge">1 Colonna | Margini 18/16 mm</span>
                 </div>
-                <div id="previewH1" style="font-weight: 700; color: var(--color-primary); margin-bottom: 8px;">Titolo Principale della Pagina (H1)</div>
-                <div id="previewH2" style="font-weight: 700; color: var(--color-secondary); margin-bottom: 12px;">Sottotitolo Operativo e Gerarchia (H2)</div>
+                <div id="previewH1" style="font-weight: 700; color: var(--color-ink); margin-bottom: 8px;">Titolo Principale della Pagina (H1)</div>
+                <div id="previewH2" style="font-weight: 600; color: var(--color-secondary); margin-bottom: 12px;">Sottotitolo Operativo e Gerarchia (H2)</div>
                 <div id="previewColumnsContainer" style="display: grid; grid-template-columns: 1fr; gap: 14px; margin-bottom: 14px;">
                   <p id="previewBody">Anteprima corpo testo in punti tipografici (pt).</p>
                 </div>
               </div>
-              <div id="previewCaption" style="font-weight: 600; color: var(--color-secondary); padding-top: 8px; border-top: 2px solid var(--color-border);">DIDASCALIA — UNITÀ IN PT</div>
+              <div id="previewCaption" style="font-weight: 600; color: var(--color-muted); padding-top: 8px; border-top: 1px solid var(--color-border);">DIDASCALIA — UNITÀ IN PT</div>
             </div>
           </div>
         </div>

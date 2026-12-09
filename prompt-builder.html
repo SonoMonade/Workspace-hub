@@ -17,12 +17,12 @@
     }
     .xml-code-preview {
       font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
-      font-size: 9.2pt;
-      line-height: 1.55;
+      font-size: 0.84rem;
+      line-height: 1.6;
       background-color: var(--bg-canvas);
-      border: 3px solid var(--color-secondary);
-      border-radius: 12px;
-      padding: 14px;
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-control);
+      padding: 16px;
       white-space: pre-wrap;
       word-break: break-word;
       min-height: 280px;
@@ -36,31 +36,33 @@
       margin-bottom: 12px;
     }
     .tag-pill {
-      padding: 4px 10px;
-      border-radius: 9999px;
-      border: 2px solid var(--color-secondary);
+      padding: 5px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--color-border);
       background: var(--bg-canvas);
       color: var(--color-secondary);
-      font-family: monospace;
-      font-weight: 700;
-      font-size: 8.5pt;
+      font-family: 'SFMono-Regular', Consolas, monospace;
+      font-weight: 500;
+      font-size: 0.78rem;
       cursor: pointer;
+      transition: background-color 150ms var(--ease-out), border-color 150ms var(--ease-out), color 150ms var(--ease-out);
     }
     .tag-pill:hover {
-      background: var(--color-accent);
+      background: var(--bg-subtle);
       color: var(--color-ink);
-      border-color: var(--color-ink);
+      border-color: var(--color-border-hover);
     }
   </style>
 </head>
 <body>
-  <div class="workspace-wrapper" style="margin-left: 0; width: 100%;">
+  <div class="workspace-wrapper full-width-module">
     <header class="top-bar">
-      <a href="./index.html" class="btn">← Torna alla Dashboard</a>
-      <div class="top-actions">
-        <button type="button" class="btn" id="exportPromptsCsvBtn">Esporta CSV</button>
-        <button type="button" class="btn" id="exportPromptsJsonBtn">Esporta JSON</button>
-        <span class="badge">AI & XML Prompting</span>
+      <div class="top-bar-inner">
+        <a href="./index.html" class="btn btn-ghost">← Dashboard</a>
+        <div class="top-actions">
+          <button type="button" class="btn" id="exportPromptsCsvBtn">Esporta CSV</button>
+          <button type="button" class="btn" id="exportPromptsJsonBtn">Esporta JSON</button>
+        </div>
       </div>
     </header>
 

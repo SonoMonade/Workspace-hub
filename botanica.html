@@ -9,29 +9,28 @@
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="./style.css">
   <style>
-    /* Stili dedicati all'anteprima etichetta termica e alla stampa */
     .label-preview-wrapper {
       display: flex;
       justify-content: center;
-      padding: 16px;
+      padding: 18px;
       background-color: var(--bg-canvas);
-      border: 3px dashed var(--color-border);
-      border-radius: 16px;
+      border: 1px dashed var(--color-border-hover);
+      border-radius: var(--radius-card);
     }
     .thermal-label {
       width: 340px;
       max-width: 100%;
       min-height: 190px;
-      background-color: var(--bg-canvas);
-      border: 3px solid var(--color-ink);
-      border-radius: 12px;
+      background-color: var(--bg-surface);
+      border: 1.5px solid var(--color-ink);
+      border-radius: 10px;
       padding: 16px;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
     }
     .thermal-label-header {
-      border-bottom: 3px solid var(--color-ink);
+      border-bottom: 1.5px solid var(--color-ink);
       padding-bottom: 8px;
       margin-bottom: 10px;
       display: flex;
@@ -41,9 +40,9 @@
     }
     .thermal-scientific {
       font-style: italic;
-      font-weight: 600;
-      color: var(--color-secondary);
-      font-size: 9pt;
+      font-weight: 500;
+      color: var(--color-muted);
+      font-size: 0.82rem;
     }
     .thermal-grid {
       display: grid;
@@ -52,18 +51,19 @@
       margin-bottom: 10px;
     }
     .thermal-cell {
-      border: 2px solid var(--color-border);
-      border-radius: 8px;
+      border: 1px solid var(--color-border);
+      border-radius: 6px;
       padding: 6px 8px;
-      font-size: 8.5pt;
+      font-size: 0.8rem;
     }
     .thermal-footer {
-      border-top: 2px solid var(--color-ink);
+      border-top: 1px solid var(--color-ink);
       padding-top: 6px;
       display: flex;
       justify-content: space-between;
-      font-size: 8pt;
-      font-weight: 700;
+      font-size: 0.75rem;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
     }
 
     @media print {
@@ -85,13 +85,14 @@
   </style>
 </head>
 <body>
-  <div class="workspace-wrapper" style="margin-left: 0;">
+  <div class="workspace-wrapper full-width-module">
     <header class="top-bar">
-      <a href="./index.html" class="btn">← Torna alla Dashboard</a>
-      <div class="top-actions">
-        <button type="button" class="btn" id="exportBotanicaCsvBtn">Esporta CSV</button>
-        <button type="button" class="btn" id="exportBotanicaJsonBtn">Esporta JSON</button>
-        <span class="badge">Archivi & Conoscenza</span>
+      <div class="top-bar-inner">
+        <a href="./index.html" class="btn btn-ghost">← Dashboard</a>
+        <div class="top-actions">
+          <button type="button" class="btn" id="exportBotanicaCsvBtn">Esporta CSV</button>
+          <button type="button" class="btn" id="exportBotanicaJsonBtn">Esporta JSON</button>
+        </div>
       </div>
     </header>
 
