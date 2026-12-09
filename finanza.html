@@ -3,12 +3,53 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>Finanza Personale & Utenze — Workspace Hub</title>
+  <title>Finanza Personale & Spese — Workspace Hub</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="./style.css">
   <style>
+    /* Simboli Tipologia Contenuto (SVG puliti, zero emoji) */
+    .type-symbol {
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      background-color: var(--bg-subtle);
+      color: var(--color-ink);
+    }
+    .type-symbol.is-sm {
+      width: 24px;
+      height: 24px;
+      border-radius: 6px;
+    }
+    .type-symbol.is-uscita,
+    .type-symbol.is-bolletta {
+      background-color: var(--color-primary-soft);
+      color: var(--color-primary);
+    }
+    .type-symbol.is-entrata,
+    .type-symbol.is-condivisa,
+    .type-symbol.is-fondo {
+      background-color: var(--color-secondary-soft);
+      color: var(--color-secondary);
+    }
+    .type-symbol.is-calendario {
+      background-color: var(--bg-subtle);
+      color: #3F3F46;
+    }
+    .inline-icon {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      vertical-align: -2px;
+      flex-shrink: 0;
+    }
+
+    /* KPI Strip */
     .kpi-card {
       background-color: var(--bg-surface);
       border: 1px solid var(--color-border);
@@ -16,10 +57,16 @@
       padding: 18px 20px;
       display: flex;
       flex-direction: column;
-      gap: 4px;
+      gap: 6px;
     }
     .kpi-card.highlight-primary { border-color: rgba(176, 74, 51, 0.35); }
     .kpi-card.highlight-secondary { border-color: rgba(29, 92, 107, 0.35); }
+    .kpi-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
     .kpi-value {
       font-size: 1.45rem;
       font-weight: 600;
@@ -28,30 +75,520 @@
       color: var(--color-ink);
       line-height: 1.25;
     }
-    .kpi-sub { font-size: 0.8rem; color: var(--color-muted); }
-    .tab-panel { display: none; }
-    .tab-panel.active { display: block; }
+    .kpi-sub { font-size: 0.8rem; color: var(--color-muted); font-variant-numeric: tabular-nums; }
+
+    /* Dashboard Intuitiva: Calendario Finanziario + Dettaglio Giorno */
+    .dashboard-cal-split {
+      display: grid;
+      grid-template-columns: minmax(0, 1.35fr) minmax(320px, 0.95fr);
+      gap: 18px;
+      align-items: start;
+      margin-bottom: 20px;
+    }
+    .cal-panel-card {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-card);
+      padding: 20px;
+    }
+    .cal-panel-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .cal-nav-cluster {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .cal-month-label {
+      font-size: 0.98rem;
+      font-weight: 600;
+      color: var(--color-ink);
+      min-width: 142px;
+      text-align: center;
+    }
+    .cal-external-link {
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--color-secondary);
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      white-space: nowrap;
+    }
+    .cal-external-link:hover {
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+
+    .fin-cal-grid {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      border-top: 1px solid var(--color-border);
+      border-left: 1px solid var(--color-border);
+      border-radius: 10px;
+      overflow: hidden;
+      background-color: var(--bg-canvas);
+    }
+    .fin-cal-weekday {
+      text-align: center;
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: var(--color-muted);
+      padding: 8px 4px;
+      background-color: var(--bg-surface);
+      border-right: 1px solid var(--color-border);
+      border-bottom: 1px solid var(--color-border);
+    }
+    .fin-cal-cell {
+      min-height: 70px;
+      border: none;
+      border-right: 1px solid var(--color-border);
+      border-bottom: 1px solid var(--color-border);
+      background-color: var(--bg-surface);
+      padding: 6px 6px 5px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      align-items: stretch;
+      text-align: left;
+      cursor: pointer;
+      transition: background-color 140ms var(--ease-out);
+      font-family: inherit;
+    }
+    .fin-cal-cell:hover {
+      background-color: var(--color-secondary-soft);
+    }
+    .fin-cal-cell.is-outside {
+      opacity: 0.36;
+      background-color: var(--bg-canvas);
+    }
+    .fin-cal-cell.is-selected {
+      background-color: var(--color-secondary);
+      color: #FFFFFF;
+    }
+    .fin-cal-cell-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 4px;
+    }
+    .fin-cal-day-num {
+      font-size: 0.8rem;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      color: var(--color-ink);
+    }
+    .fin-cal-cell.is-today .fin-cal-day-num {
+      color: var(--color-primary);
+      text-decoration: underline;
+      text-underline-offset: 3px;
+      font-weight: 700;
+    }
+    .fin-cal-cell.is-selected .fin-cal-day-num {
+      color: #FFFFFF;
+      text-decoration: none;
+    }
+    .fin-cal-count {
+      font-size: 0.68rem;
+      font-weight: 600;
+      color: var(--color-muted);
+      font-variant-numeric: tabular-nums;
+    }
+    .fin-cal-cell.is-selected .fin-cal-count {
+      color: rgba(255, 255, 255, 0.85);
+    }
+    .fin-cal-symbols {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      align-items: center;
+      margin-top: 4px;
+    }
+    .cal-mini-sym {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 18px;
+      height: 18px;
+      border-radius: 5px;
+      background-color: var(--bg-subtle);
+      color: #3F3F46;
+    }
+    .cal-mini-sym.is-uscita,
+    .cal-mini-sym.is-bolletta {
+      background-color: var(--color-primary-soft);
+      color: var(--color-primary);
+    }
+    .cal-mini-sym.is-entrata,
+    .cal-mini-sym.is-condivisa {
+      background-color: var(--color-secondary-soft);
+      color: var(--color-secondary);
+    }
+    .fin-cal-cell.is-selected .cal-mini-sym {
+      background-color: rgba(255, 255, 255, 0.18);
+      color: #FFFFFF;
+    }
+    .fin-cal-net {
+      font-size: 0.68rem;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-top: 2px;
+    }
+    .fin-cal-net.pos { color: var(--color-secondary); }
+    .fin-cal-net.neg { color: var(--color-primary); }
+    .fin-cal-cell.is-selected .fin-cal-net { color: #FFFFFF; }
+
+    /* Legenda Simboli (testo pulito, niente pill) */
+    .symbol-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px 18px;
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 1px solid var(--color-border);
+      font-size: 0.76rem;
+      color: var(--color-muted);
+    }
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+    }
+
+    /* Pannello Dettaglio Giorno Selezionato */
+    .day-summary-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      padding: 10px 12px;
+      background-color: var(--bg-canvas);
+      border: 1px solid var(--color-border);
+      border-radius: 8px;
+      margin-bottom: 14px;
+      font-size: 0.8rem;
+      font-variant-numeric: tabular-nums;
+    }
+    .day-timeline-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .day-timeline-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 11px 12px;
+      background-color: var(--bg-canvas);
+      border: 1px solid var(--color-border);
+      border-radius: 8px;
+    }
+    .day-timeline-body {
+      flex: 1;
+      min-width: 0;
+    }
+    .day-timeline-title {
+      font-size: 0.88rem;
+      font-weight: 600;
+      color: var(--color-ink);
+      word-break: break-word;
+    }
+    .day-timeline-meta {
+      font-size: 0.76rem;
+      color: var(--color-muted);
+      margin-top: 2px;
+    }
+    .day-timeline-note {
+      font-size: 0.76rem;
+      color: var(--color-muted);
+      margin-top: 4px;
+      display: flex;
+      align-items: flex-start;
+      gap: 5px;
+    }
+    .day-timeline-right {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+    .upcoming-divider {
+      margin-top: 18px;
+      padding-top: 16px;
+      border-top: 1px solid var(--color-border);
+    }
+    .upcoming-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+    .upcoming-title {
+      font-size: 0.84rem;
+      font-weight: 600;
+      color: var(--color-ink);
+    }
+
+    /* Controllo Budget & Breakdown Categorie */
+    .insights-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
+      gap: 16px;
+    }
+    .insight-card {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-card);
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .insight-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+    .insight-title {
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--color-ink);
+    }
+    .budget-numbers {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+      font-variant-numeric: tabular-nums;
+    }
+    .budget-spent {
+      font-size: 1.35rem;
+      font-weight: 600;
+      color: var(--color-ink);
+      letter-spacing: -0.02em;
+    }
+    .budget-limit-btn {
+      background: transparent;
+      border: none;
+      padding: 2px 6px;
+      border-radius: 6px;
+      font-size: 0.82rem;
+      font-weight: 500;
+      color: var(--color-secondary);
+      cursor: pointer;
+      transition: background-color 150ms var(--ease-out);
+    }
+    .budget-limit-btn:hover {
+      background-color: var(--color-secondary-soft);
+    }
+    .budget-inline-editor {
+      display: none;
+      align-items: center;
+      gap: 8px;
+      margin-top: 6px;
+    }
+    .budget-inline-editor.open { display: flex; }
     .progress-track {
       width: 100%;
       height: 8px;
       background-color: var(--color-secondary-soft);
       border-radius: 6px;
       overflow: hidden;
-      margin: 12px 0;
     }
     .progress-fill {
       height: 100%;
       background-color: var(--color-secondary);
-      transition: width 250ms var(--ease-out);
+      transition: width 250ms var(--ease-out), background-color 200ms var(--ease-out);
     }
-    .status-pill-due {
-      color: var(--color-primary);
+    .progress-fill.is-warning { background-color: var(--color-primary); }
+
+    .cat-breakdown-list {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+    .cat-bar-row {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      cursor: pointer;
+      padding: 5px 6px;
+      margin: -5px -6px;
+      border-radius: 6px;
+      transition: background-color 140ms var(--ease-out);
+    }
+    .cat-bar-row:hover { background-color: var(--bg-canvas); }
+    .cat-bar-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.8rem;
+      font-variant-numeric: tabular-nums;
+      gap: 8px;
+    }
+    .cat-bar-name {
+      font-weight: 500;
+      color: var(--color-ink);
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+    }
+    .cat-bar-val { color: var(--color-muted); white-space: nowrap; }
+    .cat-mini-track {
+      width: 100%;
+      height: 5px;
+      background-color: var(--bg-subtle);
+      border-radius: 4px;
+      overflow: hidden;
+    }
+    .cat-mini-fill {
+      height: 100%;
+      background-color: var(--color-secondary);
+      border-radius: 4px;
+    }
+
+    /* Tabs & Controlli Spese */
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    .controls-strip {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 16px;
+      padding: 12px 14px;
+      background-color: var(--bg-surface);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-card);
+    }
+    .controls-strip .search-box { flex: 1 1 210px; max-width: none; }
+    .controls-strip .search-box input { height: 36px; background-color: var(--bg-canvas); }
+    .filter-select {
+      height: 36px;
+      padding: 0 10px;
+      border-radius: var(--radius-control);
+      border: 1px solid var(--color-border);
+      background-color: var(--bg-canvas);
+      color: var(--color-ink);
+      font-size: 0.82rem;
+      font-weight: 500;
+      font-family: inherit;
+      cursor: pointer;
+    }
+    .filter-select:focus { outline: none; border-color: var(--color-secondary); }
+    .filtered-summary-bar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 14px;
+      font-size: 0.82rem;
+      color: var(--color-muted);
+      font-variant-numeric: tabular-nums;
+    }
+    .filtered-summary-totals { display: flex; gap: 14px; font-weight: 600; }
+
+    /* Lista Editoriale Movimenti */
+    .ledger-list { display: flex; flex-direction: column; gap: 10px; }
+    .ledger-row {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-card);
+      padding: 16px 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 16px;
+      transition: border-color 160ms var(--ease-out);
+    }
+    .ledger-row:hover { border-color: #C2D4D9; }
+    .ledger-left {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      flex: 1;
+      min-width: 0;
+    }
+    .ledger-main { flex: 1; min-width: 0; }
+    .ledger-top-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 7px;
+      font-size: 0.78rem;
+      color: var(--color-muted);
+      margin-bottom: 4px;
+      font-variant-numeric: tabular-nums;
+    }
+    .ledger-cat {
+      color: var(--color-secondary);
       font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
     }
-    .status-pill-paid {
+    .ledger-cal-tag {
       color: var(--color-secondary);
       font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
     }
+    .ledger-title {
+      font-size: 0.98rem;
+      font-weight: 600;
+      color: var(--color-ink);
+      margin-bottom: 4px;
+      word-break: break-word;
+    }
+    .ledger-note {
+      font-size: 0.83rem;
+      color: var(--color-muted);
+      background-color: var(--bg-canvas);
+      border: 1px solid var(--color-border);
+      padding: 7px 10px;
+      margin-top: 6px;
+      border-radius: 8px;
+      white-space: pre-wrap;
+      word-break: break-word;
+      display: flex;
+      align-items: flex-start;
+      gap: 7px;
+    }
+    .ledger-right {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .amount-in { font-size: 1.05rem; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--color-secondary); white-space: nowrap; }
+    .amount-out { font-size: 1.05rem; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--color-primary); white-space: nowrap; }
+    .row-actions { display: flex; gap: 6px; align-items: center; }
+
+    .status-pill-due { color: var(--color-primary); font-weight: 600; }
+    .status-pill-paid { color: var(--color-secondary); font-weight: 500; }
+    .card-title-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 8px;
+    }
+    .card-title-row h2 { margin-bottom: 0; }
     .split-banner {
       display: flex;
       flex-wrap: wrap;
@@ -64,13 +601,143 @@
       margin-bottom: 20px;
       background-color: var(--bg-surface);
     }
-    .split-actions, .inline-btn-group {
+    .split-actions, .inline-btn-group { display: flex; flex-wrap: wrap; gap: 8px; }
+    .card-note-box {
+      font-size: 0.82rem;
+      color: var(--color-muted);
+      background-color: var(--bg-canvas);
+      border: 1px solid var(--color-border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      margin-bottom: 14px;
+      white-space: pre-wrap;
       display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
+      align-items: flex-start;
+      gap: 7px;
     }
-    .amount-in { font-size: 1.05rem; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--color-secondary); }
-    .amount-out { font-size: 1.05rem; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--color-primary); }
+
+    /* Smart Composer Drawer (Bottone Unico) */
+    .composer-type-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 4px;
+      background-color: var(--bg-canvas);
+      border: 1px solid var(--color-border);
+      padding: 4px;
+      border-radius: 10px;
+      margin-bottom: 18px;
+    }
+    .composer-type-btn {
+      border: none;
+      background: transparent;
+      padding: 8px 4px;
+      border-radius: 7px;
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: var(--color-muted);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      transition: background-color 140ms var(--ease-out), color 140ms var(--ease-out);
+      white-space: nowrap;
+    }
+    .composer-type-btn:hover { color: var(--color-ink); }
+    .composer-type-btn.active {
+      background-color: var(--color-secondary);
+      color: #FFFFFF;
+    }
+    .composer-type-btn.active[data-entry-type="uscita"],
+    .composer-type-btn.active[data-entry-type="bolletta"] {
+      background-color: var(--color-primary);
+    }
+    .amount-input-hero {
+      font-size: 1.4rem;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      min-height: 50px;
+      padding: 10px 14px;
+    }
+    .quick-amounts-row {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-top: 6px;
+    }
+    .quick-amount-chip {
+      padding: 4px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--color-border);
+      background-color: var(--bg-canvas);
+      color: var(--color-secondary);
+      font-size: 0.78rem;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      cursor: pointer;
+    }
+    .quick-amount-chip:hover {
+      background-color: var(--color-secondary-soft);
+      border-color: var(--color-secondary);
+    }
+    .sync-cal-toggle {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding: 10px 12px;
+      border: 1px solid var(--color-border);
+      background-color: var(--bg-canvas);
+      border-radius: 8px;
+      margin-bottom: 14px;
+      cursor: pointer;
+      font-size: 0.84rem;
+      font-weight: 500;
+      color: var(--color-ink);
+    }
+    .sync-cal-toggle input {
+      width: 17px;
+      height: 17px;
+      accent-color: var(--color-secondary);
+      cursor: pointer;
+    }
+    .conditional-fields { display: none; }
+    .conditional-fields.visible { display: block; }
+    .empty-state-box {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-card);
+      padding: 32px 20px;
+      text-align: center;
+      color: var(--color-muted);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.86rem;
+    }
+
+    @media (max-width: 980px) {
+      .dashboard-cal-split {
+        grid-template-columns: 1fr;
+      }
+    }
+    @media (max-width: 820px) {
+      .insights-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+    @media (max-width: 640px) {
+      .fin-cal-cell { min-height: 58px; padding: 4px; }
+      .fin-cal-net { display: none; }
+      .ledger-row { flex-direction: column; }
+      .ledger-right {
+        width: 100%;
+        flex-direction: row;
+        justify-content: space-between;
+        align-items: center;
+      }
+      .composer-type-grid { grid-template-columns: repeat(3, 1fr); }
+    }
   </style>
 </head>
 <body>
@@ -79,9 +746,11 @@
       <div class="top-bar-inner">
         <a href="./index.html" class="btn btn-ghost">← Dashboard</a>
         <div class="top-actions">
-          <button type="button" class="btn" id="importFromPreventiviBtn">Da Preventivi</button>
-          <button type="button" class="btn" id="exportFinanzaCsvBtn">CSV</button>
-          <button type="button" class="btn" id="exportFinanzaJsonBtn">JSON</button>
+          <a href="./calendario.html" class="btn btn-ghost" title="Apri il Calendario Impegni sincronizzato">Calendario</a>
+          <button type="button" class="btn btn-ghost" id="importFromPreventiviBtn" title="Importa preventivi approvati come entrate">Da Preventivi</button>
+          <button type="button" class="btn btn-ghost" id="exportFinanzaCsvBtn">CSV</button>
+          <button type="button" class="btn btn-ghost" id="exportFinanzaJsonBtn">JSON</button>
+          <button type="button" class="btn btn-primary" id="openSmartComposerBtn"><span>+ Registra</span></button>
         </div>
       </div>
     </header>
@@ -89,219 +758,412 @@
     <main class="main-content">
       <div class="section-header">
         <div>
-          <h1>Finanza Personale, Utenze & Lavoro</h1>
-          <p>Bollette ricorrenti, ripartizione quote condivise, flusso di cassa e fondi di accantonamento.</p>
+          <h1>Finanza Personale & Spese</h1>
+          <p>Dashboard intuitiva con calendario finanziario sincronizzato, simboli per tipologia e controllo rapido di spese e scadenze.</p>
         </div>
         <span class="badge" id="finanzaMonthBadge">Mese Corrente</span>
       </div>
 
-      <!-- 4 KPI IN TEMPO REALE -->
+      <!-- 4 KPI ESSENZIALI CON SIMBOLI DI TIPOLOGIA -->
       <section class="kpi-grid" aria-label="Indicatori finanziari principali">
         <div class="kpi-card highlight-secondary">
-          <span class="meta-tag">Saldo Flusso di Cassa</span>
+          <div class="kpi-head">
+            <span class="meta-tag">Saldo Flusso di Cassa</span>
+            <span class="type-symbol is-sm is-entrata" aria-hidden="true">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg>
+            </span>
+          </div>
           <div class="kpi-value" id="kpiSaldoCassa">€ 0,00</div>
-          <span class="kpi-sub" id="kpiCassaSub">Entrate: € 0 • Uscite: € 0</span>
+          <span class="kpi-sub" id="kpiCassaSub">Entrate: € 0 · Uscite: € 0</span>
         </div>
+
         <div class="kpi-card highlight-primary">
-          <span class="meta-tag">Bollette Da Pagare</span>
+          <div class="kpi-head">
+            <span class="meta-tag">Spese Mese Corrente</span>
+            <span class="type-symbol is-sm is-uscita" aria-hidden="true">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="7" y1="17" x2="17" y2="7"/><polyline points="7 7 17 7 17 17"/></svg>
+            </span>
+          </div>
+          <div class="kpi-value" id="kpiSpeseMese">€ 0,00</div>
+          <span class="kpi-sub" id="kpiSpeseMeseSub">0% del budget</span>
+        </div>
+
+        <div class="kpi-card">
+          <div class="kpi-head">
+            <span class="meta-tag">Bollette Da Saldare</span>
+            <span class="type-symbol is-sm is-bolletta" aria-hidden="true">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+            </span>
+          </div>
           <div class="kpi-value" id="kpiBolletteDue">€ 0,00</div>
           <span class="kpi-sub" id="kpiBolletteSub">0 scadenze attive</span>
         </div>
+
         <div class="kpi-card">
-          <span class="meta-tag">Bilancio Quote Condivise</span>
-          <div class="kpi-value" id="kpiBilancioQuote">In pari</div>
-          <span class="kpi-sub" id="kpiQuoteSub">Nessun conguaglio aperto</span>
-        </div>
-        <div class="kpi-card">
-          <span class="meta-tag">Fondi & Accantonamenti</span>
+          <div class="kpi-head">
+            <span class="meta-tag">Fondi & Condivise</span>
+            <span class="type-symbol is-sm is-fondo" aria-hidden="true">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            </span>
+          </div>
           <div class="kpi-value" id="kpiTotaleFondi">€ 0,00</div>
-          <span class="kpi-sub" id="kpiFondiSub">0 salvadanai attivi</span>
+          <span class="kpi-sub" id="kpiQuoteSub">Quote in pari</span>
         </div>
       </section>
 
-      <!-- BARRA NAVIGAZIONE COMPITI FINANZIARI -->
+      <!-- NAVIGAZIONE SEZIONI -->
       <nav class="filter-bar" id="finanzaTabsBar" aria-label="Sezioni finanziarie">
-        <button type="button" class="chip active" data-fin-tab="bollette">1. Bollette & Utenze</button>
-        <button type="button" class="chip" data-fin-tab="ripartizione">2. Ripartizione Spese</button>
-        <button type="button" class="chip" data-fin-tab="cassa">3. Flusso Cassa & Lavoro</button>
-        <button type="button" class="chip" data-fin-tab="fondi">4. Fondi & Risparmi</button>
+        <button type="button" class="chip active" data-fin-tab="dashboard">Dashboard & Calendario</button>
+        <button type="button" class="chip" data-fin-tab="cassa">Spese & Movimenti</button>
+        <button type="button" class="chip" data-fin-tab="bollette">Bollette & Utenze</button>
+        <button type="button" class="chip" data-fin-tab="ripartizione">Spese Condivise</button>
+        <button type="button" class="chip" data-fin-tab="fondi">Fondi & Salvadanai</button>
       </nav>
 
-      <!-- TAB 1: BOLLETTE & UTENZE RICORRENTI -->
-      <section class="tab-panel active" id="panel-bollette">
-        <div class="tool-card card-spacer">
-          <h2>Nuova Bolletta / Utenza Ricorrente</h2>
-          <form id="bollettaForm" class="form-grid">
-            <div class="form-group">
-              <label for="bolFornitore">Utenza / Fornitore</label>
-              <input type="text" id="bolFornitore" class="form-control" required placeholder="Es. Luce Octopus / Fibra">
+      <!-- TAB 0 (DEFAULT): DASHBOARD INTUITIVA + CALENDARIO FINANZIARIO COLLEGATO -->
+      <section class="tab-panel active" id="panel-dashboard">
+        <div class="dashboard-cal-split">
+          <!-- Calendario Finanziario Mensile -->
+          <div class="cal-panel-card">
+            <div class="cal-panel-header">
+              <div class="cal-nav-cluster">
+                <button type="button" class="btn btn-mini" id="finCalPrevBtn" aria-label="Mese precedente">←</button>
+                <span class="cal-month-label" id="finCalMonthTitle">Dicembre 2026</span>
+                <button type="button" class="btn btn-mini" id="finCalNextBtn" aria-label="Mese successivo">→</button>
+                <button type="button" class="btn btn-mini btn-ghost" id="finCalTodayBtn">Oggi</button>
+              </div>
+              <a href="./calendario.html" class="cal-external-link">
+                <span>Calendario Impegni</span>
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="7" y1="17" x2="17" y2="7"/><polyline points="7 7 17 7 17 17"/></svg>
+              </a>
             </div>
-            <div class="form-group">
-              <label for="bolImporto">Importo Totale (€)</label>
-              <input type="number" id="bolImporto" class="form-control" step="0.01" min="0" required placeholder="0.00">
+
+            <div class="fin-cal-grid" id="finCalendarGrid" role="grid" aria-label="Calendario mensile finanziario"></div>
+
+            <div class="symbol-legend" aria-label="Legenda simboli tipologia contenuto">
+              <span class="legend-item">
+                <span class="cal-mini-sym is-uscita" aria-hidden="true"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="7" y1="17" x2="17" y2="7"/><polyline points="7 7 17 7 17 17"/></svg></span>
+                Uscita
+              </span>
+              <span class="legend-item">
+                <span class="cal-mini-sym is-entrata" aria-hidden="true"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="17" y1="7" x2="7" y2="17"/><polyline points="17 17 7 17 7 7"/></svg></span>
+                Entrata
+              </span>
+              <span class="legend-item">
+                <span class="cal-mini-sym is-bolletta" aria-hidden="true"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></span>
+                Bolletta
+              </span>
+              <span class="legend-item">
+                <span class="cal-mini-sym is-condivisa" aria-hidden="true"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span>
+                Condivisa
+              </span>
+              <span class="legend-item">
+                <span class="cal-mini-sym is-calendario" aria-hidden="true"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></span>
+                Impegno Calendario
+              </span>
             </div>
-            <div class="form-group">
-              <label for="bolScadenza">Data Scadenza</label>
-              <input type="date" id="bolScadenza" class="form-control" required>
+          </div>
+
+          <!-- Dettaglio Giorno Selezionato + Prossime Scadenze -->
+          <div class="cal-panel-card">
+            <div class="cal-panel-header" style="margin-bottom: 10px;">
+              <div>
+                <h2 id="selectedDayTitle" style="margin-bottom: 2px; font-size: 1rem;">Giorno Selezionato</h2>
+                <span class="meta-tag" id="selectedDaySubtitle">Movimenti, scadenze e impegni collegati</span>
+              </div>
+              <button type="button" class="btn btn-mini" id="addOnSelectedDateBtn">+ In questa data</button>
             </div>
-            <div class="form-group">
-              <label for="bolFrequenza">Frequenza Rinnovo</label>
-              <select id="bolFrequenza" class="form-control">
-                <option value="Mensile">Mensile (ogni mese)</option>
-                <option value="Bimestrale" selected>Bimestrale (ogni 2 mesi)</option>
-                <option value="Trimestrale">Trimestrale (ogni 3 mesi)</option>
-                <option value="Annuale">Annuale</option>
-                <option value="Singola">Singola (una tantum)</option>
-              </select>
+
+            <div class="day-summary-strip" id="daySummaryStrip"></div>
+            <div class="day-timeline-list" id="dayTimelineList"></div>
+
+            <div class="upcoming-divider">
+              <div class="upcoming-head">
+                <span class="upcoming-title">Prossime Scadenze & Bollette (14 gg)</span>
+                <span class="meta-tag" id="upcomingCountLabel">0 aperte</span>
+              </div>
+              <div class="day-timeline-list" id="upcomingDeadlinesList"></div>
             </div>
-            <div class="form-group">
-              <label for="bolQuotaTua">La Tua Quota (%)</label>
-              <select id="bolQuotaTua" class="form-control">
-                <option value="100">100% Solo mia</option>
-                <option value="50" selected>50% / 50% Condivisa</option>
-                <option value="60">60% Tua / 40% Altri</option>
-                <option value="40">40% Tua / 60% Altri</option>
-              </select>
-            </div>
-            <div class="form-group">
-              <label for="bolPagataDa">Chi anticipa?</label>
-              <select id="bolPagataDa" class="form-control">
-                <option value="Tu">Io (SonoMonade)</option>
-                <option value="Coinquilino">Coinquilino / Partner</option>
-              </select>
-            </div>
-            <div class="form-actions-end">
-              <button type="submit" class="btn btn-primary"><span>Aggiungi Bolletta</span></button>
-            </div>
-          </form>
+          </div>
         </div>
 
+        <!-- PANNELLO CONTROLLO BUDGET + CATEGORIE -->
+        <section class="insights-grid" aria-label="Controllo budget e categorie di spesa">
+          <div class="insight-card">
+            <div>
+              <div class="insight-head" style="margin-bottom: 10px;">
+                <span class="insight-title">Budget Mensile Spese</span>
+                <button type="button" class="budget-limit-btn" id="editBudgetBtn">Modifica soglia</button>
+              </div>
+              <div class="budget-numbers">
+                <span class="budget-spent" id="budgetSpentDisplay">€ 0,00</span>
+                <span class="meta-tag" id="budgetRemainingDisplay">su € 1.200,00</span>
+              </div>
+              <div class="budget-inline-editor" id="budgetInlineEditor">
+                <input type="number" id="budgetInput" class="form-control" min="50" step="50" style="min-height: 34px; padding: 4px 10px;" aria-label="Budget mensile in euro">
+                <button type="button" class="btn btn-primary btn-mini" id="saveBudgetBtn"><span>Salva</span></button>
+                <button type="button" class="btn btn-ghost btn-mini" id="cancelBudgetBtn">Annulla</button>
+              </div>
+            </div>
+            <div>
+              <div class="progress-track" style="margin-bottom: 8px;">
+                <div class="progress-fill" id="budgetProgressBar" style="width: 0%;"></div>
+              </div>
+              <span class="kpi-sub" id="budgetStatusHint">Andamento regolare rispetto al budget mensile.</span>
+            </div>
+          </div>
+
+          <div class="insight-card">
+            <div class="insight-head">
+              <span class="insight-title">Dove vanno le spese (clicca per filtrare)</span>
+              <span class="meta-tag" id="topCatSummary">Tutte le uscite</span>
+            </div>
+            <div class="cat-breakdown-list" id="categoryBreakdownList"></div>
+          </div>
+        </section>
+      </section>
+
+      <!-- TAB 1: SPESE & MOVIMENTI CON CONTROLLI SMART -->
+      <section class="tab-panel" id="panel-cassa">
+        <div class="controls-strip" aria-label="Controlli e filtri spese">
+          <div class="search-box">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke-width="2">
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+            <input type="search" id="movSearchInput" placeholder="Cerca descrizione, nota o metodo...">
+          </div>
+          <select id="movTypeFilter" class="filter-select" aria-label="Filtra per tipo">
+            <option value="all">Entrate e Uscite</option>
+            <option value="uscita">Solo Uscite</option>
+            <option value="entrata">Solo Entrate</option>
+            <option value="with-notes">Solo con Note</option>
+          </select>
+          <select id="movCatFilter" class="filter-select" aria-label="Filtra per categoria">
+            <option value="all">Tutte le categorie</option>
+          </select>
+          <select id="movMonthFilter" class="filter-select" aria-label="Filtra per mese">
+            <option value="all">Tutti i mesi</option>
+          </select>
+          <select id="movSortSelect" class="filter-select" aria-label="Ordina movimenti">
+            <option value="date-desc">Più recenti</option>
+            <option value="amount-desc">Importo decrescente</option>
+            <option value="amount-asc">Importo crescente</option>
+          </select>
+          <button type="button" class="btn btn-mini btn-ghost" id="resetFiltersBtn" style="display: none;">Reset</button>
+        </div>
+
+        <div class="filtered-summary-bar">
+          <span id="filteredCountLabel">0 movimenti visualizzati</span>
+          <div class="filtered-summary-totals">
+            <span id="filteredInLabel" style="color: var(--color-secondary);">+ € 0,00</span>
+            <span id="filteredOutLabel" style="color: var(--color-primary);">- € 0,00</span>
+          </div>
+        </div>
+
+        <div class="ledger-list" id="movimentiList"></div>
+      </section>
+
+      <!-- TAB 2: BOLLETTE & UTENZE -->
+      <section class="tab-panel" id="panel-bollette">
         <div class="tools-grid" id="bolletteGrid"></div>
       </section>
 
-      <!-- TAB 2: RIPARTIZIONE SPESE CONDIVISE -->
+      <!-- TAB 3: RIPARTIZIONE SPESE CONDIVISE -->
       <section class="tab-panel" id="panel-ripartizione">
         <div class="split-banner">
           <div>
-            <h2 id="splitSummaryTitle">Riepilogo Conguaglio Condiviso</h2>
-            <p id="splitSummaryDesc">Calcolo automatico basato sulle spese condivise e sulle bollette anticipate.</p>
+            <h2 id="splitSummaryTitle" style="margin-bottom: 2px;">Riepilogo Conguaglio Condiviso</h2>
+            <p id="splitSummaryDesc" style="font-size: 0.85rem; color: var(--color-muted);">Calcolo automatico basato sulle spese condivise e sulle bollette anticipate.</p>
           </div>
           <div class="split-actions">
-            <button type="button" class="btn" id="copySplitSummaryBtn">Copia Riepilogo Quote</button>
+            <button type="button" class="btn" id="copySplitSummaryBtn">Copia Riepilogo</button>
             <button type="button" class="btn btn-primary" id="settleAllSplitsBtn"><span>Salda Tutti i Conti</span></button>
           </div>
-        </div>
-
-        <div class="tool-card card-spacer">
-          <h2>Nuova Spesa Condivisa</h2>
-          <form id="spesaCondivisaForm" class="form-grid">
-            <div class="form-group">
-              <label for="spDesc">Descrizione Spesa</label>
-              <input type="text" id="spDesc" class="form-control" required placeholder="Es. Spesa supermercato / Casa">
-            </div>
-            <div class="form-group">
-              <label for="spImporto">Importo Totale (€)</label>
-              <input type="number" id="spImporto" class="form-control" step="0.01" min="0.01" required placeholder="0.00">
-            </div>
-            <div class="form-group">
-              <label for="spPagatoDa">Pagato da</label>
-              <select id="spPagatoDa" class="form-control">
-                <option value="Tu">Io (SonoMonade)</option>
-                <option value="Coinquilino">Coinquilino / Partner</option>
-              </select>
-            </div>
-            <div class="form-group">
-              <label for="spQuotaTua">Tua Quota (%)</label>
-              <select id="spQuotaTua" class="form-control">
-                <option value="50" selected>50% / 50% (Alla pari)</option>
-                <option value="60">60% Tua / 40% Altro</option>
-                <option value="40">40% Tua / 60% Altro</option>
-                <option value="0">0% (Anticipata 100% per l'altro)</option>
-              </select>
-            </div>
-            <div class="form-group">
-              <label for="spData">Data</label>
-              <input type="date" id="spData" class="form-control" required>
-            </div>
-            <div class="form-actions-end">
-              <button type="submit" class="btn btn-primary"><span>Registra Spesa Condivisa</span></button>
-            </div>
-          </form>
         </div>
 
         <div class="tools-grid" id="speseCondiviseGrid"></div>
       </section>
 
-      <!-- TAB 3: FLUSSO DI CASSA & LAVORO -->
-      <section class="tab-panel" id="panel-cassa">
-        <div class="tool-card card-spacer">
-          <h2>Nuovo Movimento Personale o Lavorativo</h2>
-          <form id="movimentoForm" class="form-grid">
-            <div class="form-group">
-              <label for="movTipo">Tipo Movimento</label>
-              <select id="movTipo" class="form-control">
-                <option value="uscita">Uscita (-)</option>
-                <option value="entrata">Entrata (+)</option>
-              </select>
-            </div>
-            <div class="form-group">
-              <label for="movTitolo">Causale / Descrizione</label>
-              <input type="text" id="movTitolo" class="form-control" required placeholder="Es. Fattura Consulenza / Spesa">
-            </div>
-            <div class="form-group">
-              <label for="movImporto">Importo (€)</label>
-              <input type="number" id="movImporto" class="form-control" step="0.01" min="0.01" required placeholder="0.00">
-            </div>
-            <div class="form-group">
-              <label for="movAmbito">Ambito & Categoria</label>
-              <select id="movAmbito" class="form-control">
-                <option value="Lavoro & Progetti">Lavoro & Progetti</option>
-                <option value="Didattica & Corsi">Didattica & Corsi</option>
-                <option value="Casa & Alimentari">Casa & Alimentari</option>
-                <option value="Botanica & Attrezzatura">Botanica & Attrezzatura</option>
-                <option value="Salute & Personale">Salute & Personale</option>
-                <option value="Tasse & Contributi">Tasse & Contributi</option>
-              </select>
-            </div>
-            <div class="form-group">
-              <label for="movData">Data</label>
-              <input type="date" id="movData" class="form-control" required>
-            </div>
-            <div class="form-actions-end">
-              <button type="submit" class="btn btn-primary"><span>Registra Movimento</span></button>
-            </div>
-          </form>
-        </div>
-
-        <div class="tools-grid" id="movimentiGrid"></div>
-      </section>
-
       <!-- TAB 4: FONDI ACCANTONAMENTO & SALVADANAI -->
       <section class="tab-panel" id="panel-fondi">
-        <div class="tool-card card-spacer">
-          <h2>Crea Nuovo Fondo / Salvadanaio</h2>
-          <form id="fondoForm" class="form-grid">
-            <div class="form-group">
-              <label for="fondoNome">Nome Fondo</label>
-              <input type="text" id="fondoNome" class="form-control" required placeholder="Es. Fondo Tasse & P.IVA">
-            </div>
-            <div class="form-group">
-              <label for="fondoAttuale">Già Accantonato (€)</label>
-              <input type="number" id="fondoAttuale" class="form-control" step="1" min="0" value="0" required>
-            </div>
-            <div class="form-group">
-              <label for="fondoTarget">Obiettivo Target (€)</label>
-              <input type="number" id="fondoTarget" class="form-control" step="1" min="1" required placeholder="1000">
-            </div>
-            <div class="form-actions-end">
-              <button type="submit" class="btn btn-primary"><span>Crea Fondo</span></button>
-            </div>
-          </form>
-        </div>
-
         <div class="tools-grid" id="fondiGrid"></div>
       </section>
     </main>
+  </div>
+
+  <!-- UNICO COMPOSITORE SMART (DRAWER LATERALE) -->
+  <div class="drawer-overlay" id="smartComposerOverlay" role="dialog" aria-modal="true" aria-labelledby="composerTitle">
+    <div class="side-sheet" style="max-width: 470px;">
+      <div>
+        <div class="sheet-header">
+          <h2 id="composerTitle" style="margin-bottom: 0;">Registra Voce</h2>
+          <button type="button" class="btn btn-mini" id="closeSmartComposerBtn">Chiudi</button>
+        </div>
+
+        <div class="composer-type-grid" id="composerTypeGrid" role="tablist" aria-label="Tipo di registrazione">
+          <button type="button" class="composer-type-btn active" data-entry-type="uscita">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="7" y1="17" x2="17" y2="7"/><polyline points="7 7 17 7 17 17"/></svg>
+            <span>Uscita</span>
+          </button>
+          <button type="button" class="composer-type-btn" data-entry-type="entrata">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="17" y1="7" x2="7" y2="17"/><polyline points="17 17 7 17 7 7"/></svg>
+            <span>Entrata</span>
+          </button>
+          <button type="button" class="composer-type-btn" data-entry-type="bolletta">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+            <span>Bolletta</span>
+          </button>
+          <button type="button" class="composer-type-btn" data-entry-type="condivisa">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+            <span>Condivisa</span>
+          </button>
+          <button type="button" class="composer-type-btn" data-entry-type="fondo">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            <span>Fondo</span>
+          </button>
+        </div>
+
+        <form id="smartFinanceForm">
+          <input type="hidden" id="editRecordId" value="">
+          <input type="hidden" id="editRecordBucket" value="">
+
+          <div class="form-group">
+            <label for="entryTitle" id="entryTitleLabel">Descrizione / Causale</label>
+            <input type="text" id="entryTitle" class="form-control" required placeholder="Es. Spesa supermercato, Consulenza, Luce casa...">
+          </div>
+
+          <div class="form-group">
+            <label for="entryAmount" id="entryAmountLabel">Importo (€)</label>
+            <input type="number" id="entryAmount" class="form-control amount-input-hero" step="0.01" min="0.01" required placeholder="0,00">
+            <div class="quick-amounts-row" id="quickAmountsRow">
+              <button type="button" class="quick-amount-chip" data-add-amt="5">+ € 5</button>
+              <button type="button" class="quick-amount-chip" data-add-amt="10">+ € 10</button>
+              <button type="button" class="quick-amount-chip" data-add-amt="25">+ € 25</button>
+              <button type="button" class="quick-amount-chip" data-add-amt="50">+ € 50</button>
+              <button type="button" class="quick-amount-chip" data-add-amt="100">+ € 100</button>
+            </div>
+          </div>
+
+          <!-- Campi per Uscita / Entrata -->
+          <div id="fieldsMovimento" class="conditional-fields visible">
+            <div class="form-grid" style="margin-top: 0; margin-bottom: 14px;">
+              <div class="form-group">
+                <label for="entryCategory">Categoria</label>
+                <select id="entryCategory" class="form-control">
+                  <option value="Casa & Alimentari">Casa & Alimentari</option>
+                  <option value="Lavoro & Progetti">Lavoro & Progetti</option>
+                  <option value="Didattica & Corsi">Didattica & Corsi</option>
+                  <option value="Trasporti & Mobilità">Trasporti & Mobilità</option>
+                  <option value="Salute & Personale">Salute & Personale</option>
+                  <option value="Botanica & Hobby">Botanica & Hobby</option>
+                  <option value="Tasse & Contributi">Tasse & Contributi</option>
+                  <option value="Tempo Libero">Tempo Libero</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="entryMethod">Metodo</label>
+                <select id="entryMethod" class="form-control">
+                  <option value="Carta">Carta</option>
+                  <option value="Bonifico">Bonifico</option>
+                  <option value="Contanti">Contanti</option>
+                  <option value="Addebito diretto">Addebito diretto</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <!-- Campi per Bolletta -->
+          <div id="fieldsBolletta" class="conditional-fields">
+            <div class="form-grid" style="margin-top: 0; margin-bottom: 14px;">
+              <div class="form-group">
+                <label for="entryFrequenza">Frequenza</label>
+                <select id="entryFrequenza" class="form-control">
+                  <option value="Mensile">Mensile</option>
+                  <option value="Bimestrale" selected>Bimestrale</option>
+                  <option value="Trimestrale">Trimestrale</option>
+                  <option value="Annuale">Annuale</option>
+                  <option value="Singola">Una tantum</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="entryBolQuota">Tua Quota (%)</label>
+                <select id="entryBolQuota" class="form-control">
+                  <option value="100">100% Solo mia</option>
+                  <option value="50" selected>50% / 50%</option>
+                  <option value="60">60% Tua</option>
+                  <option value="40">40% Tua</option>
+                </select>
+              </div>
+            </div>
+            <div class="form-group">
+              <label for="entryBolPagataDa">Chi anticipa?</label>
+              <select id="entryBolPagataDa" class="form-control">
+                <option value="Tu">Io</option>
+                <option value="Coinquilino">Coinquilino / Partner</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Campi per Spesa Condivisa -->
+          <div id="fieldsCondivisa" class="conditional-fields">
+            <div class="form-grid" style="margin-top: 0; margin-bottom: 14px;">
+              <div class="form-group">
+                <label for="entrySpPagatoDa">Pagato da</label>
+                <select id="entrySpPagatoDa" class="form-control">
+                  <option value="Tu">Io</option>
+                  <option value="Coinquilino">Coinquilino / Partner</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="entrySpQuota">Tua Quota (%)</label>
+                <select id="entrySpQuota" class="form-control">
+                  <option value="50" selected>50% / 50%</option>
+                  <option value="60">60% Tua</option>
+                  <option value="40">40% Tua</option>
+                  <option value="0">0% (Anticipata per l'altro)</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <!-- Campi per Fondo -->
+          <div id="fieldsFondo" class="conditional-fields">
+            <div class="form-group">
+              <label for="entryFondoAttuale">Già accantonato (€)</label>
+              <input type="number" id="entryFondoAttuale" class="form-control" step="1" min="0" value="0">
+            </div>
+          </div>
+
+          <!-- Data -->
+          <div class="form-group" id="entryDateGroup">
+            <label for="entryDate" id="entryDateLabel">Data</label>
+            <input type="date" id="entryDate" class="form-control" required>
+          </div>
+
+          <!-- Collegamento diretto al Calendario Impegni -->
+          <label class="sync-cal-toggle" id="syncCalendarRow">
+            <input type="checkbox" id="entrySyncCalendar">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+            <span>Mostra anche nel Calendario Impegni</span>
+          </label>
+
+          <!-- Note & Dettagli -->
+          <div class="form-group">
+            <label for="entryNotes">Note & Dettagli (opzionale)</label>
+            <textarea id="entryNotes" class="form-control" rows="3" placeholder="Aggiungi dettagli, ricevuta, luogo, promemoria o riferimento fattura..."></textarea>
+          </div>
+
+          <button type="submit" class="btn btn-primary" id="smartSubmitBtn" style="width: 100%; min-height: 44px; margin-top: 4px;">
+            <span>Salva Voce</span>
+          </button>
+        </form>
+      </div>
+
+      <div style="margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--color-border); font-size: 0.78rem; color: var(--color-muted);">
+        Scorciatoia rapida: premi <strong>N</strong> ovunque nella pagina per registrare subito una nuova voce.
+      </div>
+    </div>
   </div>
 
   <div class="toast-box" id="toastBox" role="status" aria-live="polite">
@@ -309,160 +1171,274 @@
     <span id="toastMessage">Operazione completata</span>
   </div>
 
+  <script src="./hub-core.js"></script>
   <script>
     const STORAGE_KEY_FINANZA = 'ws_module_finanza';
+    const STORAGE_KEY_CALENDARIO = 'ws_module_calendario';
+
+    function toIsoDate(d) {
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    }
+
+    const todayIso = toIsoDate(new Date());
+    const currentYearMonth = todayIso.slice(0, 7);
+
+    /* --- LIBRERIA SIMBOLI SVG PER TIPOLOGIA CONTENUTO & CATEGORIE --- */
+    const TYPE_SVG = {
+      uscita: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="7" y1="17" x2="17" y2="7"/><polyline points="7 7 17 7 17 17"/></svg>',
+      entrata: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="17" y1="7" x2="7" y2="17"/><polyline points="17 17 7 17 7 7"/></svg>',
+      bolletta: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>',
+      condivisa: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>',
+      fondo: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>',
+      calendario: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>',
+      nota: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>'
+    };
+
+    const CATEGORY_SVG = {
+      'Casa & Alimentari': '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>',
+      'Lavoro & Progetti': '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg>',
+      'Didattica & Corsi': '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>',
+      'Trasporti & Mobilità': '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>',
+      'Salute & Personale': '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>',
+      'Botanica & Hobby': '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg>',
+      'Tasse & Contributi': '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="22" x2="21" y2="22"/><line x1="6" y1="18" x2="6" y2="11"/><line x1="10" y1="18" x2="10" y2="11"/><line x1="14" y1="18" x2="14" y2="11"/><line x1="18" y1="18" x2="18" y2="11"/><polygon points="12 2 20 7 4 7"/></svg>',
+      'Tempo Libero': '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/></svg>'
+    };
+
+    function renderTypeBadge(type, small = false) {
+      const svg = TYPE_SVG[type] || TYPE_SVG.uscita;
+      const titles = {
+        uscita: 'Uscita',
+        entrata: 'Entrata',
+        bolletta: 'Bolletta / Utenza',
+        condivisa: 'Spesa Condivisa',
+        fondo: 'Fondo / Salvadanaio',
+        calendario: 'Impegno Calendario'
+      };
+      return `<span class="type-symbol ${small ? 'is-sm ' : ''}is-${type}" title="${titles[type] || ''}" aria-hidden="true">${svg}</span>`;
+    }
+
+    function renderCatIcon(cat) {
+      const svg = CATEGORY_SVG[cat] || '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/></svg>';
+      return `<span class="inline-icon" aria-hidden="true">${svg}</span>`;
+    }
+
+    function addDaysIso(isoStr, days) {
+      const d = new Date((isoStr || todayIso) + 'T12:00:00');
+      d.setDate(d.getDate() + days);
+      return toIsoDate(d);
+    }
+
+    function addMonthsToDateStr(dateStr, monthsToAdd) {
+      const d = new Date((dateStr || todayIso) + 'T12:00:00');
+      d.setMonth(d.getMonth() + monthsToAdd);
+      return toIsoDate(d);
+    }
+
+    function formatReadableDate(isoStr) {
+      if (!isoStr) return 'Senza data';
+      const d = new Date(isoStr + 'T12:00:00');
+      const raw = d.toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' });
+      return raw.charAt(0).toUpperCase() + raw.slice(1);
+    }
+
+    function formatShortDate(isoStr) {
+      if (!isoStr) return '';
+      const d = new Date(isoStr + 'T12:00:00');
+      return d.toLocaleDateString('it-IT', { day: 'numeric', month: 'short' });
+    }
+
+    function mapCategoryToCalendarContext(ambito) {
+      if (!ambito) return 'Casa & Utenze';
+      if (ambito.includes('Lavoro') || ambito.includes('Tasse')) return 'Lavoro & Progetti';
+      if (ambito.includes('Didattica')) return 'Didattica & Corsi';
+      if (ambito.includes('Botanica')) return 'Botanica';
+      if (ambito.includes('Salute') || ambito.includes('Tempo')) return 'Personale & Salute';
+      return 'Casa & Utenze';
+    }
 
     const defaultFinanzaState = {
+      budgetMensile: 1200,
       bollette: [
         {
           id: 501,
-          fornitore: "Luce & Energia Casa",
+          fornitore: 'Luce & Energia Casa',
           importo: 92.00,
-          scadenza: "2026-11-28",
-          frequenza: "Bimestrale",
+          scadenza: addDaysIso(todayIso, 3),
+          frequenza: 'Bimestrale',
           quotaTuaPerc: 50,
-          pagataDa: "Tu",
-          pagata: false
+          pagataDa: 'Tu',
+          pagata: false,
+          syncCalendar: true,
+          note: 'Bolletta bimestrale con addebito su conto'
         },
         {
           id: 502,
-          fornitore: "Fibra Ottica Internet",
+          fornitore: 'Fibra Ottica Internet',
           importo: 29.90,
-          scadenza: "2026-12-03",
-          frequenza: "Mensile",
+          scadenza: todayIso,
+          frequenza: 'Mensile',
           quotaTuaPerc: 50,
-          pagataDa: "Tu",
-          pagata: false
+          pagataDa: 'Tu',
+          pagata: false,
+          syncCalendar: true,
+          note: ''
         }
       ],
       speseCondivise: [
         {
           id: 601,
-          descrizione: "Spesa Alimentari & Casa",
+          descrizione: 'Spesa Alimentari & Casa',
           importo: 64.00,
-          pagatoDa: "Tu",
+          pagatoDa: 'Tu',
           quotaTuaPerc: 50,
-          data: "2026-11-20",
-          saldata: false
+          data: todayIso,
+          saldata: false,
+          syncCalendar: false,
+          note: 'Spesa settimanale supermercato + detersivi'
         }
       ],
       movimenti: [
         {
           id: 701,
-          tipo: "entrata",
-          titolo: "Compenso Corso Alfabetizzazione Digitale",
+          tipo: 'entrata',
+          titolo: 'Compenso Corso Alfabetizzazione Digitale',
           importo: 480.00,
-          ambito: "Didattica & Corsi",
-          data: "2026-11-18"
+          ambito: 'Didattica & Corsi',
+          metodo: 'Bonifico',
+          data: todayIso,
+          syncCalendar: false,
+          note: 'Saldo modulo pomeridiano — ricevuta inviata'
         },
         {
           id: 702,
-          tipo: "uscita",
-          titolo: "Materiale Botanico & Terriccio",
+          tipo: 'uscita',
+          titolo: 'Materiale Botanico & Terriccio',
           importo: 34.50,
-          ambito: "Botanica & Attrezzatura",
-          data: "2026-11-19"
+          ambito: 'Botanica & Hobby',
+          metodo: 'Carta',
+          data: todayIso,
+          syncCalendar: false,
+          note: 'Perlite, corteccia e due vasi in terracotta'
         }
       ],
       fondi: [
-        { id: 801, nome: "Fondo Tasse & Contributi", attuale: 450, target: 1500 },
-        { id: 802, nome: "Viaggi, Fotografia & Attrezzatura", attuale: 280, target: 800 }
+        { id: 801, nome: 'Fondo Tasse & Contributi', attuale: 450, target: 1500, note: 'Accantonamento mensile P.IVA' },
+        { id: 802, nome: 'Viaggi & Fotografia', attuale: 280, target: 800, note: 'Obiettivo prossima uscita primaverile' }
       ]
     };
 
     let finanzaState = JSON.parse(JSON.stringify(defaultFinanzaState));
-    let activeTab = 'bollette';
+    let activeTab = 'dashboard';
+    let composerType = 'uscita';
+    let selectedCalDate = todayIso;
+    let displayedCalMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
 
-    function showToast(msg) {
-      const toast = document.getElementById('toastBox');
-      document.getElementById('toastMessage').textContent = msg;
-      toast.style.display = 'flex';
-      setTimeout(() => { toast.style.display = 'none'; }, 3200);
+    const formatEur = (val) => WorkspaceHub.formatEuro(val);
+    const esc = (s) => WorkspaceHub.escapeHtml(s);
+
+    /* --- SINCRONIZZAZIONE BIDIREZIONALE IN TEMPO REALE CON CALENDARIO IMPEGNI --- */
+    function loadCalendarItems() {
+      const raw = WorkspaceHub.loadStorage(STORAGE_KEY_CALENDARIO, []);
+      return Array.isArray(raw) ? raw : [];
     }
 
-    async function copyModernClipboard(text, successMsg) {
-      try {
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          await navigator.clipboard.writeText(text);
+    function syncFinanceToCalendar() {
+      const calItems = loadCalendarItems();
+      const validExtRefs = new Set();
+
+      const upsertCal = (extRef, payload) => {
+        validExtRefs.add(extRef);
+        const idx = calItems.findIndex(it => it.extRef === extRef);
+        if (idx !== -1) {
+          calItems[idx] = { ...calItems[idx], ...payload, extRef };
         } else {
-          const ta = document.createElement('textarea');
-          ta.value = text;
-          document.body.appendChild(ta);
-          ta.select();
-          document.execCommand('copy');
-          ta.remove();
+          calItems.push({
+            id: Date.now() + Math.floor(Math.random() * 10000),
+            extRef,
+            startTime: '',
+            endTime: '',
+            recurrence: 'none',
+            type: 'task',
+            ...payload
+          });
         }
-        showToast(successMsg);
-      } catch (e) {
-        showToast('Impossibile copiare automaticamente');
-      }
-    }
+      };
 
-    function formatEur(val) {
-      return new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR' }).format(val || 0);
+      finanzaState.bollette.forEach(b => {
+        if (b.syncCalendar === false) return;
+        const extRef = `fin_bol_${b.id}`;
+        const noteParts = [`Frequenza: ${b.frequenza} · Quota tua: ${b.quotaTuaPerc}%`];
+        if (b.note) noteParts.push(b.note);
+        upsertCal(extRef, {
+          sourceModule: 'finanza',
+          sourceId: b.id,
+          finType: 'bolletta',
+          title: `Bolletta ${b.fornitore} (${formatEur(b.importo)})`,
+          date: b.scadenza || todayIso,
+          context: 'Casa & Utenze',
+          notes: noteParts.join(' — '),
+          priority: !b.pagata,
+          done: !!b.pagata
+        });
+      });
+
+      finanzaState.movimenti.forEach(m => {
+        if (!m.syncCalendar) return;
+        const extRef = `fin_mov_${m.id}`;
+        const prefix = m.tipo === 'entrata' ? 'Entrata' : 'Spesa';
+        const noteParts = [m.ambito || 'Finanza'];
+        if (m.metodo) noteParts.push(m.metodo);
+        if (m.note) noteParts.push(m.note);
+        upsertCal(extRef, {
+          sourceModule: 'finanza',
+          sourceId: m.id,
+          finType: m.tipo,
+          title: `${prefix}: ${m.titolo} (${formatEur(m.importo)})`,
+          date: m.data || todayIso,
+          context: mapCategoryToCalendarContext(m.ambito),
+          notes: noteParts.join(' · '),
+          priority: false,
+          done: false
+        });
+      });
+
+      finanzaState.speseCondivise.forEach(s => {
+        if (!s.syncCalendar) return;
+        const extRef = `fin_sp_${s.id}`;
+        const noteParts = [`Pagato da: ${s.pagatoDa} · Quota tua: ${s.quotaTuaPerc}%`];
+        if (s.note) noteParts.push(s.note);
+        upsertCal(extRef, {
+          sourceModule: 'finanza',
+          sourceId: s.id,
+          finType: 'condivisa',
+          title: `Condivisa: ${s.descrizione} (${formatEur(s.importo)})`,
+          date: s.data || todayIso,
+          context: 'Casa & Utenze',
+          notes: noteParts.join(' — '),
+          priority: !s.saldata,
+          done: !!s.saldata
+        });
+      });
+
+      // Rimuovi dal calendario le voci finanziarie eliminate o deselezionate
+      const cleaned = calItems.filter(it => {
+        if (it.sourceModule === 'finanza' && it.extRef && it.extRef.startsWith('fin_')) {
+          return validExtRefs.has(it.extRef);
+        }
+        return true;
+      });
+
+      WorkspaceHub.saveStorage(STORAGE_KEY_CALENDARIO, cleaned);
     }
 
     function saveFinanzaState() {
-      localStorage.setItem(STORAGE_KEY_FINANZA, JSON.stringify(finanzaState));
+      WorkspaceHub.saveStorage(STORAGE_KEY_FINANZA, finanzaState);
+      syncFinanceToCalendar();
       renderAllFinanza();
-    }
-
-    function addMonthsToDateStr(dateStr, monthsToAdd) {
-      const d = new Date(dateStr || new Date().toISOString().split('T')[0]);
-      d.setMonth(d.getMonth() + monthsToAdd);
-      return d.toISOString().split('T')[0];
-    }
-
-    function toggleBollettaPagata(id) {
-      const b = finanzaState.bollette.find(item => item.id === id);
-      if (!b) return;
-      b.pagata = !b.pagata;
-
-      if (b.pagata) {
-        const tuaQuota = +(b.importo * (b.quotaTuaPerc / 100)).toFixed(2);
-        finanzaState.movimenti.unshift({
-          id: Date.now(),
-          tipo: 'uscita',
-          titolo: `Bolletta: ${b.fornitore} (Quota ${b.quotaTuaPerc}%)`,
-          importo: tuaQuota,
-          ambito: 'Casa & Alimentari',
-          data: new Date().toISOString().split('T')[0]
-        });
-
-        if (b.quotaTuaPerc < 100) {
-          finanzaState.speseCondivise.unshift({
-            id: Date.now() + 1,
-            descrizione: `Bolletta ${b.fornitore}`,
-            importo: b.importo,
-            pagatoDa: b.pagataDa,
-            quotaTuaPerc: b.quotaTuaPerc,
-            data: new Date().toISOString().split('T')[0],
-            saldata: false
-          });
-        }
-
-        const freqMap = { 'Mensile': 1, 'Bimestrale': 2, 'Trimestrale': 3, 'Annuale': 12 };
-        if (freqMap[b.frequenza]) {
-          finanzaState.bollette.unshift({
-            ...b,
-            id: Date.now() + 2,
-            scadenza: addMonthsToDateStr(b.scadenza, freqMap[b.frequenza]),
-            pagata: false
-          });
-          showToast(`Bolletta pagata e creata prossima scadenza (${b.frequenza})`);
-        } else {
-          showToast('Bolletta segnata come pagata');
-        }
-      } else {
-        showToast('Stato bolletta ripristinato su Da pagare');
-      }
-      saveFinanzaState();
-    }
-
-    function deleteBolletta(id) {
-      finanzaState.bollette = finanzaState.bollette.filter(b => b.id !== id);
-      saveFinanzaState();
-      showToast('Bolletta eliminata');
     }
 
     function computeNetSplitBalance() {
@@ -477,24 +1453,480 @@
       return +netCredit.toFixed(2);
     }
 
+    /* --- RACCOLTA EVENTI PER DATA (FINANZA + CALENDARIO IMPEGNI) --- */
+    function getItemsForDate(isoDate, externalCalItems) {
+      const movs = finanzaState.movimenti.filter(m => m.data === isoDate);
+      const bols = finanzaState.bollette.filter(b => b.scadenza === isoDate);
+      const splits = finanzaState.speseCondivise.filter(s => s.data === isoDate);
+      const calOnly = (externalCalItems || []).filter(it =>
+        it.date === isoDate && it.sourceModule !== 'finanza'
+      );
+      return { movs, bols, splits, calOnly };
+    }
+
+    function renderFinancialCalendar() {
+      const grid = document.getElementById('finCalendarGrid');
+      grid.innerHTML = '';
+
+      const year = displayedCalMonth.getFullYear();
+      const month = displayedCalMonth.getMonth();
+      const monthLabel = displayedCalMonth.toLocaleDateString('it-IT', { month: 'long', year: 'numeric' });
+      document.getElementById('finCalMonthTitle').textContent = monthLabel.charAt(0).toUpperCase() + monthLabel.slice(1);
+
+      const calItems = loadCalendarItems();
+
+      ['Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab', 'Dom'].forEach(wd => {
+        const hd = document.createElement('div');
+        hd.className = 'fin-cal-weekday';
+        hd.textContent = wd;
+        grid.appendChild(hd);
+      });
+
+      const firstDay = new Date(year, month, 1);
+      const daysInMonth = new Date(year, month + 1, 0).getDate();
+      const startOffset = (firstDay.getDay() + 6) % 7;
+      const totalCells = (startOffset + daysInMonth) > 35 ? 42 : 35;
+      const gridStart = new Date(year, month, 1 - startOffset);
+
+      for (let i = 0; i < totalCells; i++) {
+        const cellDate = new Date(gridStart);
+        cellDate.setDate(gridStart.getDate() + i);
+        const cellIso = toIsoDate(cellDate);
+        const { movs, bols, splits, calOnly } = getItemsForDate(cellIso, calItems);
+
+        const hasOut = movs.some(m => m.tipo === 'uscita');
+        const hasIn = movs.some(m => m.tipo === 'entrata');
+        const hasBol = bols.length > 0;
+        const hasSplit = splits.length > 0;
+        const hasCal = calOnly.length > 0;
+        const totalCount = movs.length + bols.length + splits.length + calOnly.length;
+
+        let dayNet = 0;
+        movs.forEach(m => {
+          dayNet += m.tipo === 'entrata' ? (Number(m.importo) || 0) : -(Number(m.importo) || 0);
+        });
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `fin-cal-cell ${cellIso === selectedCalDate ? 'is-selected' : ''} ${cellIso === todayIso ? 'is-today' : ''} ${cellDate.getMonth() !== month ? 'is-outside' : ''}`;
+        btn.setAttribute('aria-label', `${formatReadableDate(cellIso)}, ${totalCount} voci`);
+
+        const symbols = [];
+        if (hasOut) symbols.push(`<span class="cal-mini-sym is-uscita" title="Uscita">${TYPE_SVG.uscita}</span>`);
+        if (hasIn) symbols.push(`<span class="cal-mini-sym is-entrata" title="Entrata">${TYPE_SVG.entrata}</span>`);
+        if (hasBol) symbols.push(`<span class="cal-mini-sym is-bolletta" title="Bolletta">${TYPE_SVG.bolletta}</span>`);
+        if (hasSplit) symbols.push(`<span class="cal-mini-sym is-condivisa" title="Condivisa">${TYPE_SVG.condivisa}</span>`);
+        if (hasCal) symbols.push(`<span class="cal-mini-sym is-calendario" title="Impegno Calendario">${TYPE_SVG.calendario}</span>`);
+
+        const netHtml = movs.length > 0
+          ? `<div class="fin-cal-net ${dayNet >= 0 ? 'pos' : 'neg'}">${dayNet >= 0 ? '+' : ''}${Math.round(dayNet)} €</div>`
+          : '';
+
+        btn.innerHTML = `
+          <div class="fin-cal-cell-top">
+            <span class="fin-cal-day-num">${cellDate.getDate()}</span>
+            ${totalCount > 0 ? `<span class="fin-cal-count">${totalCount}</span>` : ''}
+          </div>
+          <div>
+            ${symbols.length > 0 ? `<div class="fin-cal-symbols">${symbols.slice(0, 3).join('')}</div>` : ''}
+            ${netHtml}
+          </div>
+        `;
+
+        btn.addEventListener('click', () => {
+          selectedCalDate = cellIso;
+          if (cellDate.getMonth() !== month) {
+            displayedCalMonth = new Date(cellDate.getFullYear(), cellDate.getMonth(), 1);
+          }
+          renderFinancialCalendar();
+        });
+
+        grid.appendChild(btn);
+      }
+
+      renderSelectedDayDetail(calItems);
+      renderUpcomingDeadlines(calItems);
+    }
+
+    function renderSelectedDayDetail(calItems) {
+      document.getElementById('selectedDayTitle').textContent = formatReadableDate(selectedCalDate);
+      const { movs, bols, splits, calOnly } = getItemsForDate(selectedCalDate, calItems);
+      const totalItems = movs.length + bols.length + splits.length + calOnly.length;
+
+      let dayIn = 0;
+      let dayOut = 0;
+      movs.forEach(m => {
+        if (m.tipo === 'entrata') dayIn += Number(m.importo) || 0;
+        else dayOut += Number(m.importo) || 0;
+      });
+      const dueBols = bols.filter(b => !b.pagata).length;
+
+      document.getElementById('selectedDaySubtitle').textContent = totalItems === 0
+        ? 'Nessuna voce registrata per questa data'
+        : `${totalItems} voc${totalItems === 1 ? 'e' : 'i'} in questa giornata`;
+
+      document.getElementById('daySummaryStrip').innerHTML = `
+        <span style="color: var(--color-secondary); font-weight: 600;">Entrate: +${formatEur(dayIn)}</span>
+        <span style="color: var(--color-primary); font-weight: 600;">Uscite: -${formatEur(dayOut)}</span>
+        <span style="color: var(--color-muted);">Scadenze: ${dueBols}</span>
+      `;
+
+      const listEl = document.getElementById('dayTimelineList');
+      listEl.innerHTML = '';
+
+      if (totalItems === 0) {
+        listEl.innerHTML = `
+          <div class="empty-state-box" style="padding: 20px 14px;">
+            <span>Giornata libera. Clicca "+ In questa data" per registrare una spesa, un'entrata o una bolletta.</span>
+          </div>
+        `;
+        return;
+      }
+
+      bols.forEach(b => {
+        const el = document.createElement('div');
+        el.className = 'day-timeline-item';
+        el.innerHTML = `
+          ${renderTypeBadge('bolletta', true)}
+          <div class="day-timeline-body">
+            <div class="day-timeline-title">${esc(b.fornitore)}</div>
+            <div class="day-timeline-meta">Bolletta · ${esc(b.frequenza)} · <span class="${b.pagata ? 'status-pill-paid' : 'status-pill-due'}">${b.pagata ? 'Pagata' : 'Da pagare'}</span></div>
+            ${b.note ? `<div class="day-timeline-note"><span class="inline-icon">${TYPE_SVG.nota}</span><span>${esc(b.note)}</span></div>` : ''}
+          </div>
+          <div class="day-timeline-right">
+            <span class="amount-out" style="font-size: 0.9rem;">${formatEur(b.importo)}</span>
+            <button type="button" class="btn btn-mini ${b.pagata ? '' : 'btn-primary'}" data-cal-toggle-bol="${b.id}"><span>${b.pagata ? 'Riapri' : 'Paga ✓'}</span></button>
+          </div>
+        `;
+        listEl.appendChild(el);
+      });
+
+      movs.forEach(m => {
+        const isEntrata = m.tipo === 'entrata';
+        const el = document.createElement('div');
+        el.className = 'day-timeline-item';
+        el.innerHTML = `
+          ${renderTypeBadge(m.tipo, true)}
+          <div class="day-timeline-body">
+            <div class="day-timeline-title">${esc(m.titolo)}</div>
+            <div class="day-timeline-meta">${renderCatIcon(m.ambito)} ${esc(m.ambito || 'Generale')}${m.metodo ? ` · ${esc(m.metodo)}` : ''}</div>
+            ${m.note ? `<div class="day-timeline-note"><span class="inline-icon">${TYPE_SVG.nota}</span><span>${esc(m.note)}</span></div>` : ''}
+          </div>
+          <div class="day-timeline-right">
+            <span class="${isEntrata ? 'amount-in' : 'amount-out'}" style="font-size: 0.9rem;">${isEntrata ? '+' : '-'}${formatEur(m.importo)}</span>
+            <button type="button" class="btn btn-mini" data-cal-edit-mov="${m.id}">Modifica</button>
+          </div>
+        `;
+        listEl.appendChild(el);
+      });
+
+      splits.forEach(s => {
+        const el = document.createElement('div');
+        el.className = 'day-timeline-item';
+        el.innerHTML = `
+          ${renderTypeBadge('condivisa', true)}
+          <div class="day-timeline-body">
+            <div class="day-timeline-title">${esc(s.descrizione)}</div>
+            <div class="day-timeline-meta">Condivisa · Pagato da ${esc(s.pagatoDa)} · Quota ${s.quotaTuaPerc}%</div>
+            ${s.note ? `<div class="day-timeline-note"><span class="inline-icon">${TYPE_SVG.nota}</span><span>${esc(s.note)}</span></div>` : ''}
+          </div>
+          <div class="day-timeline-right">
+            <span class="amount-out" style="font-size: 0.9rem;">${formatEur(s.importo)}</span>
+            <button type="button" class="btn btn-mini" data-cal-toggle-sp="${s.id}">${s.saldata ? 'Saldata' : 'Salda'}</button>
+          </div>
+        `;
+        listEl.appendChild(el);
+      });
+
+      calOnly.forEach(it => {
+        const cleanTitle = String(it.title || '').replace(/^[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]\s*/u, '');
+        const el = document.createElement('div');
+        el.className = 'day-timeline-item';
+        el.innerHTML = `
+          ${renderTypeBadge('calendario', true)}
+          <div class="day-timeline-body">
+            <div class="day-timeline-title" style="${it.done ? 'text-decoration: line-through; opacity: 0.6;' : ''}">${esc(cleanTitle)}</div>
+            <div class="day-timeline-meta">Calendario · ${esc(it.context || 'Impegno')}${it.startTime ? ` · ${esc(it.startTime)}` : ''}</div>
+          </div>
+          <div class="day-timeline-right">
+            <a href="./calendario.html" class="btn btn-mini">Apri</a>
+          </div>
+        `;
+        listEl.appendChild(el);
+      });
+
+      listEl.querySelectorAll('[data-cal-toggle-bol]').forEach(btn => {
+        btn.addEventListener('click', () => toggleBollettaPagata(Number(btn.getAttribute('data-cal-toggle-bol'))));
+      });
+      listEl.querySelectorAll('[data-cal-toggle-sp]').forEach(btn => {
+        btn.addEventListener('click', () => toggleSpesaSaldata(Number(btn.getAttribute('data-cal-toggle-sp'))));
+      });
+      listEl.querySelectorAll('[data-cal-edit-mov]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const m = finanzaState.movimenti.find(x => x.id === Number(btn.getAttribute('data-cal-edit-mov')));
+          if (!m) return;
+          openSmartComposer(m.tipo, {
+            id: m.id,
+            bucket: 'movimenti',
+            entryType: m.tipo,
+            title: m.titolo,
+            amount: m.importo,
+            ambito: m.ambito,
+            metodo: m.metodo,
+            date: m.data,
+            syncCalendar: !!m.syncCalendar,
+            note: m.note || ''
+          });
+        });
+      });
+    }
+
+    function renderUpcomingDeadlines(calItems) {
+      const limitIso = addDaysIso(todayIso, 14);
+      const upcomingBols = finanzaState.bollette
+        .filter(b => !b.pagata && b.scadenza && b.scadenza <= limitIso)
+        .map(b => ({ kind: 'bolletta', date: b.scadenza, title: b.fornitore, amount: b.importo, id: b.id, sub: b.frequenza }));
+
+      const upcomingSplits = finanzaState.speseCondivise
+        .filter(s => !s.saldata)
+        .slice(0, 2)
+        .map(s => ({ kind: 'condivisa', date: s.data || todayIso, title: s.descrizione, amount: s.importo, id: s.id, sub: `Pagato da ${s.pagatoDa}` }));
+
+      const combined = [...upcomingBols, ...upcomingSplits]
+        .sort((a, b) => String(a.date).localeCompare(String(b.date)))
+        .slice(0, 4);
+
+      document.getElementById('upcomingCountLabel').textContent = `${combined.length} apert${combined.length === 1 ? 'a' : 'e'}`;
+      const container = document.getElementById('upcomingDeadlinesList');
+      container.innerHTML = '';
+
+      if (combined.length === 0) {
+        container.innerHTML = '<span class="kpi-sub">Nessuna bolletta o quota aperta nei prossimi 14 giorni.</span>';
+        return;
+      }
+
+      combined.forEach(item => {
+        const isOverdue = item.kind === 'bolletta' && item.date < todayIso;
+        const row = document.createElement('div');
+        row.className = 'day-timeline-item';
+        row.innerHTML = `
+          ${renderTypeBadge(item.kind, true)}
+          <div class="day-timeline-body">
+            <div class="day-timeline-title">${esc(item.title)}</div>
+            <div class="day-timeline-meta">
+              <span class="${isOverdue ? 'status-pill-due' : ''}">${isOverdue ? 'Scaduta · ' : ''}${esc(formatShortDate(item.date))}</span> · ${esc(item.sub)}
+            </div>
+          </div>
+          <div class="day-timeline-right">
+            <span class="amount-out" style="font-size: 0.86rem;">${formatEur(item.amount)}</span>
+            <button type="button" class="btn btn-mini" data-jump-date="${esc(item.date)}">Vedi</button>
+          </div>
+        `;
+        container.appendChild(row);
+      });
+
+      container.querySelectorAll('[data-jump-date]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const target = btn.getAttribute('data-jump-date');
+          if (!target) return;
+          selectedCalDate = target;
+          const dt = new Date(target + 'T12:00:00');
+          displayedCalMonth = new Date(dt.getFullYear(), dt.getMonth(), 1);
+          renderFinancialCalendar();
+        });
+      });
+    }
+
+    /* --- SMART COMPOSER (UNICO BOTTONE) --- */
+    const composerOverlay = document.getElementById('smartComposerOverlay');
+    const composerTitle = document.getElementById('composerTitle');
+    const entryTitleLabel = document.getElementById('entryTitleLabel');
+    const entryAmountLabel = document.getElementById('entryAmountLabel');
+    const entryDateLabel = document.getElementById('entryDateLabel');
+    const entryDateGroup = document.getElementById('entryDateGroup');
+    const syncCalendarRow = document.getElementById('syncCalendarRow');
+    const entrySyncCalendar = document.getElementById('entrySyncCalendar');
+    const quickAmountsRow = document.getElementById('quickAmountsRow');
+    const editRecordIdEl = document.getElementById('editRecordId');
+    const editRecordBucketEl = document.getElementById('editRecordBucket');
+
+    function setComposerType(type, preserveSyncChoice = false) {
+      composerType = type;
+      document.querySelectorAll('.composer-type-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.getAttribute('data-entry-type') === type);
+      });
+
+      document.getElementById('fieldsMovimento').classList.toggle('visible', type === 'uscita' || type === 'entrata');
+      document.getElementById('fieldsBolletta').classList.toggle('visible', type === 'bolletta');
+      document.getElementById('fieldsCondivisa').classList.toggle('visible', type === 'condivisa');
+      document.getElementById('fieldsFondo').classList.toggle('visible', type === 'fondo');
+
+      const isFondo = type === 'fondo';
+      entryDateGroup.style.display = isFondo ? 'none' : 'flex';
+      syncCalendarRow.style.display = isFondo ? 'none' : 'flex';
+      document.getElementById('entryDate').required = !isFondo;
+      quickAmountsRow.style.display = isFondo ? 'none' : 'flex';
+
+      if (!preserveSyncChoice) {
+        entrySyncCalendar.checked = (type === 'bolletta');
+      }
+
+      const labels = {
+        uscita: { title: 'Descrizione Spesa', amount: 'Importo Speso (€)', date: 'Data Spesa', submit: 'Salva Uscita' },
+        entrata: { title: 'Descrizione Entrata', amount: 'Importo Ricevuto (€)', date: 'Data Incasso', submit: 'Salva Entrata' },
+        bolletta: { title: 'Utenza / Fornitore', amount: 'Importo Totale Bolletta (€)', date: 'Data Scadenza', submit: 'Salva Bolletta' },
+        condivisa: { title: 'Descrizione Spesa Condivisa', amount: 'Importo Totale (€)', date: 'Data', submit: 'Salva Spesa Condivisa' },
+        fondo: { title: 'Nome Fondo / Salvadanaio', amount: 'Obiettivo Target (€)', date: 'Data', submit: 'Salva Fondo' }
+      };
+      const cfg = labels[type] || labels.uscita;
+      entryTitleLabel.textContent = cfg.title;
+      entryAmountLabel.textContent = cfg.amount;
+      entryDateLabel.textContent = cfg.date;
+      document.getElementById('smartSubmitBtn').querySelector('span').textContent = editRecordIdEl.value ? 'Aggiorna Voce' : cfg.submit;
+    }
+
+    function openSmartComposer(defaultType = null, editData = null, prefillDate = null) {
+      document.getElementById('smartFinanceForm').reset();
+      document.getElementById('entryDate').value = prefillDate || selectedCalDate || todayIso;
+      editRecordIdEl.value = '';
+      editRecordBucketEl.value = '';
+      document.getElementById('composerTypeGrid').style.display = 'grid';
+
+      if (editData) {
+        composerTitle.textContent = 'Modifica Voce';
+        editRecordIdEl.value = String(editData.id);
+        editRecordBucketEl.value = editData.bucket;
+        document.getElementById('composerTypeGrid').style.display = 'none';
+        setComposerType(editData.entryType, true);
+
+        document.getElementById('entryTitle').value = editData.title || '';
+        document.getElementById('entryAmount').value = editData.amount || '';
+        document.getElementById('entryNotes').value = editData.note || '';
+        if (editData.date) document.getElementById('entryDate').value = editData.date;
+        entrySyncCalendar.checked = editData.bucket === 'bollette'
+          ? editData.syncCalendar !== false
+          : !!editData.syncCalendar;
+
+        if (editData.bucket === 'movimenti') {
+          ensureCategoryOption(editData.ambito);
+          document.getElementById('entryCategory').value = editData.ambito || 'Casa & Alimentari';
+          document.getElementById('entryMethod').value = editData.metodo || 'Carta';
+        } else if (editData.bucket === 'bollette') {
+          document.getElementById('entryFrequenza').value = editData.frequenza || 'Bimestrale';
+          document.getElementById('entryBolQuota').value = String(editData.quotaTuaPerc ?? 50);
+          document.getElementById('entryBolPagataDa').value = editData.pagataDa || 'Tu';
+        } else if (editData.bucket === 'speseCondivise') {
+          document.getElementById('entrySpPagatoDa').value = editData.pagatoDa || 'Tu';
+          document.getElementById('entrySpQuota').value = String(editData.quotaTuaPerc ?? 50);
+        } else if (editData.bucket === 'fondi') {
+          document.getElementById('entryFondoAttuale').value = editData.attuale ?? 0;
+        }
+      } else {
+        composerTitle.textContent = 'Registra Voce';
+        const inferred = defaultType || (
+          activeTab === 'bollette' ? 'bolletta' :
+          activeTab === 'ripartizione' ? 'condivisa' :
+          activeTab === 'fondi' ? 'fondo' : 'uscita'
+        );
+        setComposerType(inferred, false);
+      }
+
+      composerOverlay.classList.add('open');
+      setTimeout(() => document.getElementById('entryTitle').focus(), 40);
+    }
+
+    function ensureCategoryOption(cat) {
+      if (!cat) return;
+      const sel = document.getElementById('entryCategory');
+      const exists = Array.from(sel.options).some(o => o.value === cat);
+      if (!exists) {
+        const opt = document.createElement('option');
+        opt.value = cat;
+        opt.textContent = cat;
+        sel.appendChild(opt);
+      }
+    }
+
+    function closeSmartComposer() {
+      composerOverlay.classList.remove('open');
+    }
+
+    /* --- AZIONI RECORD --- */
+    function toggleBollettaPagata(id) {
+      const b = finanzaState.bollette.find(item => item.id === id);
+      if (!b) return;
+      b.pagata = !b.pagata;
+
+      if (b.pagata) {
+        const tuaQuota = +(b.importo * (b.quotaTuaPerc / 100)).toFixed(2);
+        finanzaState.movimenti.unshift({
+          id: Date.now(),
+          tipo: 'uscita',
+          titolo: `Bolletta: ${b.fornitore} (Quota ${b.quotaTuaPerc}%)`,
+          importo: tuaQuota,
+          ambito: 'Casa & Alimentari',
+          metodo: 'Addebito diretto',
+          data: todayIso,
+          syncCalendar: false,
+          note: b.note || `Importo totale bolletta: ${formatEur(b.importo)}`
+        });
+
+        if (b.quotaTuaPerc < 100) {
+          finanzaState.speseCondivise.unshift({
+            id: Date.now() + 1,
+            descrizione: `Bolletta ${b.fornitore}`,
+            importo: b.importo,
+            pagatoDa: b.pagataDa,
+            quotaTuaPerc: b.quotaTuaPerc,
+            data: todayIso,
+            saldata: false,
+            syncCalendar: false,
+            note: b.note || ''
+          });
+        }
+
+        const freqMap = { 'Mensile': 1, 'Bimestrale': 2, 'Trimestrale': 3, 'Annuale': 12 };
+        if (freqMap[b.frequenza]) {
+          finanzaState.bollette.unshift({
+            ...b,
+            id: Date.now() + 2,
+            scadenza: addMonthsToDateStr(b.scadenza, freqMap[b.frequenza]),
+            pagata: false
+          });
+          WorkspaceHub.showToast(`Bolletta pagata e programmata prossima scadenza (${b.frequenza})`);
+        } else {
+          WorkspaceHub.showToast('Bolletta segnata come pagata');
+        }
+      } else {
+        WorkspaceHub.showToast('Bolletta ripristinata su Da Pagare');
+      }
+      saveFinanzaState();
+    }
+
+    function deleteBolletta(id) {
+      finanzaState.bollette = finanzaState.bollette.filter(b => b.id !== id);
+      saveFinanzaState();
+      WorkspaceHub.showToast('Bolletta eliminata');
+    }
+
     function toggleSpesaSaldata(id) {
       const s = finanzaState.speseCondivise.find(item => item.id === id);
       if (!s) return;
       s.saldata = !s.saldata;
       saveFinanzaState();
-      showToast(s.saldata ? 'Spesa saldata' : 'Spesa riaperta');
+      WorkspaceHub.showToast(s.saldata ? 'Spesa saldata' : 'Spesa riaperta');
     }
 
     function deleteSpesaCondivisa(id) {
       finanzaState.speseCondivise = finanzaState.speseCondivise.filter(s => s.id !== id);
       saveFinanzaState();
-      showToast('Voce rimossa');
+      WorkspaceHub.showToast('Spesa condivisa rimossa');
     }
 
     function deleteMovimento(id) {
       finanzaState.movimenti = finanzaState.movimenti.filter(m => m.id !== id);
       saveFinanzaState();
-      showToast('Movimento eliminato');
+      WorkspaceHub.showToast('Movimento eliminato');
     }
 
     function addToFondo(id, delta) {
@@ -502,341 +1934,757 @@
       if (!f) return;
       f.attuale = Math.max(0, +(f.attuale + delta).toFixed(2));
       saveFinanzaState();
-      showToast(`Aggiornato ${f.nome}: ${formatEur(f.attuale)}`);
+      WorkspaceHub.showToast(`${f.nome}: ${formatEur(f.attuale)}`);
     }
 
     function deleteFondo(id) {
       finanzaState.fondi = finanzaState.fondi.filter(f => f.id !== id);
       saveFinanzaState();
-      showToast('Fondo rimosso');
+      WorkspaceHub.showToast('Fondo rimosso');
+    }
+
+    /* --- FILTRI DINAMICI MOVIMENTI --- */
+    function populateDynamicFilters() {
+      const catSel = document.getElementById('movCatFilter');
+      const prevCat = catSel.value;
+      const cats = Array.from(new Set(finanzaState.movimenti.map(m => m.ambito).filter(Boolean))).sort();
+      catSel.innerHTML = '<option value="all">Tutte le categorie</option>' +
+        cats.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
+      if (cats.includes(prevCat)) catSel.value = prevCat;
+
+      const monthSel = document.getElementById('movMonthFilter');
+      const prevMonth = monthSel.value;
+      const months = Array.from(new Set([
+        currentYearMonth,
+        ...finanzaState.movimenti.map(m => (m.data || '').slice(0, 7)).filter(Boolean)
+      ])).sort().reverse();
+      monthSel.innerHTML = '<option value="all">Tutti i mesi</option>' +
+        months.map(ym => {
+          const [y, m] = ym.split('-');
+          const label = new Date(Number(y), Number(m) - 1, 1).toLocaleDateString('it-IT', { month: 'long', year: 'numeric' });
+          return `<option value="${ym}">${label.charAt(0).toUpperCase() + label.slice(1)}</option>`;
+        }).join('');
+      if (months.includes(prevMonth)) monthSel.value = prevMonth;
+    }
+
+    function renderMovimentiList() {
+      const q = document.getElementById('movSearchInput').value.toLowerCase().trim();
+      const typeFilter = document.getElementById('movTypeFilter').value;
+      const catFilter = document.getElementById('movCatFilter').value;
+      const monthFilter = document.getElementById('movMonthFilter').value;
+      const sortMode = document.getElementById('movSortSelect').value;
+
+      const hasFilters = Boolean(q || typeFilter !== 'all' || catFilter !== 'all' || monthFilter !== 'all');
+      document.getElementById('resetFiltersBtn').style.display = hasFilters ? 'inline-flex' : 'none';
+
+      let list = finanzaState.movimenti.filter(m => {
+        if (typeFilter === 'uscita' && m.tipo !== 'uscita') return false;
+        if (typeFilter === 'entrata' && m.tipo !== 'entrata') return false;
+        if (typeFilter === 'with-notes' && !(m.note && m.note.trim())) return false;
+        if (catFilter !== 'all' && m.ambito !== catFilter) return false;
+        if (monthFilter !== 'all' && !(m.data || '').startsWith(monthFilter)) return false;
+        if (q) {
+          const hay = `${m.titolo || ''} ${m.ambito || ''} ${m.note || ''} ${m.metodo || ''}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      list = [...list].sort((a, b) => {
+        if (sortMode === 'amount-desc') return (Number(b.importo) || 0) - (Number(a.importo) || 0);
+        if (sortMode === 'amount-asc') return (Number(a.importo) || 0) - (Number(b.importo) || 0);
+        return String(b.data || '').localeCompare(String(a.data || '')) || (b.id - a.id);
+      });
+
+      let sumIn = 0;
+      let sumOut = 0;
+      list.forEach(m => {
+        if (m.tipo === 'entrata') sumIn += Number(m.importo) || 0;
+        else sumOut += Number(m.importo) || 0;
+      });
+
+      document.getElementById('filteredCountLabel').textContent = `${list.length} moviment${list.length === 1 ? 'o' : 'i'} visualizzat${list.length === 1 ? 'o' : 'i'}`;
+      document.getElementById('filteredInLabel').textContent = `+ ${formatEur(sumIn)}`;
+      document.getElementById('filteredOutLabel').textContent = `- ${formatEur(sumOut)}`;
+
+      const container = document.getElementById('movimentiList');
+      container.innerHTML = '';
+
+      if (list.length === 0) {
+        container.innerHTML = `
+          <div class="empty-state-box">
+            <strong>Nessun movimento trovato</strong>
+            <span>Usa "+ Registra" in alto per aggiungere una spesa con descrizione e note, oppure modifica i filtri.</span>
+          </div>
+        `;
+        return;
+      }
+
+      list.forEach(m => {
+        const isEntrata = m.tipo === 'entrata';
+        const row = document.createElement('article');
+        row.className = 'ledger-row';
+        row.innerHTML = `
+          <div class="ledger-left">
+            ${renderTypeBadge(m.tipo)}
+            <div class="ledger-main">
+              <div class="ledger-top-meta">
+                <span>${esc(m.data || '')}</span>
+                <span>·</span>
+                <span class="ledger-cat">${renderCatIcon(m.ambito)} ${esc(m.ambito || 'Generale')}</span>
+                ${m.metodo ? `<span>·</span><span>${esc(m.metodo)}</span>` : ''}
+                ${m.syncCalendar ? `<span>·</span><span class="ledger-cal-tag"><span class="inline-icon">${TYPE_SVG.calendario}</span> Nel Calendario</span>` : ''}
+              </div>
+              <div class="ledger-title">${esc(m.titolo)}</div>
+              ${m.note ? `<div class="ledger-note"><span class="inline-icon" style="margin-top: 2px;">${TYPE_SVG.nota}</span><span>${esc(m.note)}</span></div>` : ''}
+            </div>
+          </div>
+          <div class="ledger-right">
+            <span class="${isEntrata ? 'amount-in' : 'amount-out'}">${isEntrata ? '+ ' : '- '}${formatEur(m.importo)}</span>
+            <div class="row-actions">
+              <button type="button" class="btn btn-mini" data-edit-mov="${m.id}">Modifica</button>
+              <button type="button" class="btn btn-mini btn-ghost" data-del-mov="${m.id}">Elimina</button>
+            </div>
+          </div>
+        `;
+        container.appendChild(row);
+      });
+
+      container.querySelectorAll('[data-edit-mov]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const id = Number(btn.getAttribute('data-edit-mov'));
+          const m = finanzaState.movimenti.find(x => x.id === id);
+          if (!m) return;
+          openSmartComposer(m.tipo, {
+            id: m.id,
+            bucket: 'movimenti',
+            entryType: m.tipo,
+            title: m.titolo,
+            amount: m.importo,
+            ambito: m.ambito,
+            metodo: m.metodo,
+            date: m.data,
+            syncCalendar: !!m.syncCalendar,
+            note: m.note || ''
+          });
+        });
+      });
+
+      container.querySelectorAll('[data-del-mov]').forEach(btn => {
+        btn.addEventListener('click', () => deleteMovimento(Number(btn.getAttribute('data-del-mov'))));
+      });
+    }
+
+    function renderBudgetAndCategories() {
+      const budget = Number(finanzaState.budgetMensile) || 1200;
+      const monthOut = finanzaState.movimenti
+        .filter(m => m.tipo === 'uscita' && (m.data || '').startsWith(currentYearMonth))
+        .reduce((acc, m) => acc + (Number(m.importo) || 0), 0);
+
+      const allOutMovements = finanzaState.movimenti.filter(m => m.tipo === 'uscita');
+      const totalAllOut = allOutMovements.reduce((acc, m) => acc + (Number(m.importo) || 0), 0);
+
+      const pct = Math.min(100, Math.round((monthOut / Math.max(1, budget)) * 100));
+      const diff = budget - monthOut;
+
+      document.getElementById('kpiSpeseMese').textContent = formatEur(monthOut);
+      document.getElementById('kpiSpeseMeseSub').textContent = `${pct}% del budget mensile`;
+      document.getElementById('budgetSpentDisplay').textContent = formatEur(monthOut);
+      document.getElementById('budgetRemainingDisplay').textContent = `su ${formatEur(budget)}`;
+
+      const bar = document.getElementById('budgetProgressBar');
+      bar.style.width = `${pct}%`;
+      bar.classList.toggle('is-warning', pct >= 80);
+
+      document.getElementById('budgetStatusHint').textContent = diff >= 0
+        ? `Restano ${formatEur(diff)} disponibili per questo mese.`
+        : `Budget superato di ${formatEur(Math.abs(diff))} questo mese.`;
+
+      const catTotals = {};
+      allOutMovements.forEach(m => {
+        const key = m.ambito || 'Generale';
+        catTotals[key] = (catTotals[key] || 0) + (Number(m.importo) || 0);
+      });
+
+      const sortedCats = Object.entries(catTotals).sort((a, b) => b[1] - a[1]).slice(0, 4);
+      const breakdownEl = document.getElementById('categoryBreakdownList');
+      breakdownEl.innerHTML = '';
+
+      if (sortedCats.length === 0) {
+        breakdownEl.innerHTML = '<span class="kpi-sub">Registra la prima uscita per vedere la ripartizione per categoria.</span>';
+        return;
+      }
+
+      document.getElementById('topCatSummary').textContent = `Totale uscite: ${formatEur(totalAllOut)}`;
+      sortedCats.forEach(([catName, catSum]) => {
+        const share = Math.round((catSum / Math.max(1, totalAllOut)) * 100);
+        const row = document.createElement('div');
+        row.className = 'cat-bar-row';
+        row.title = `Filtra spese per ${catName}`;
+        row.innerHTML = `
+          <div class="cat-bar-meta">
+            <span class="cat-bar-name">${renderCatIcon(catName)} ${esc(catName)}</span>
+            <span class="cat-bar-val">${formatEur(catSum)} · ${share}%</span>
+          </div>
+          <div class="cat-mini-track">
+            <div class="cat-mini-fill" style="width: ${share}%;"></div>
+          </div>
+        `;
+        row.addEventListener('click', () => {
+          switchTab('cassa');
+          document.getElementById('movTypeFilter').value = 'uscita';
+          document.getElementById('movCatFilter').value = catName;
+          renderMovimentiList();
+          WorkspaceHub.showToast(`Filtrato per: ${catName}`);
+        });
+        breakdownEl.appendChild(row);
+      });
     }
 
     function renderAllFinanza() {
       let entrateTot = 0;
       let usciteTot = 0;
       finanzaState.movimenti.forEach(m => {
-        if (m.tipo === 'entrata') entrateTot += m.importo;
-        else usciteTot += m.importo;
+        if (m.tipo === 'entrata') entrateTot += Number(m.importo) || 0;
+        else usciteTot += Number(m.importo) || 0;
       });
       const saldoCassa = entrateTot - usciteTot;
       document.getElementById('kpiSaldoCassa').textContent = formatEur(saldoCassa);
-      document.getElementById('kpiCassaSub').textContent = `Entrate: ${formatEur(entrateTot)} • Uscite: ${formatEur(usciteTot)}`;
+      document.getElementById('kpiCassaSub').textContent = `Entrate: ${formatEur(entrateTot)} · Uscite: ${formatEur(usciteTot)}`;
 
       const dueBollette = finanzaState.bollette.filter(b => !b.pagata);
-      const totDue = dueBollette.reduce((acc, b) => acc + b.importo, 0);
+      const totDue = dueBollette.reduce((acc, b) => acc + (Number(b.importo) || 0), 0);
       document.getElementById('kpiBolletteDue').textContent = formatEur(totDue);
       document.getElementById('kpiBolletteSub').textContent = `${dueBollette.length} bollett${dueBollette.length === 1 ? 'a' : 'e'} da saldare`;
 
       const netSplit = computeNetSplitBalance();
-      const kpiQuoteEl = document.getElementById('kpiBilancioQuote');
+      const totFondi = finanzaState.fondi.reduce((acc, f) => acc + (Number(f.attuale) || 0), 0);
+      document.getElementById('kpiTotaleFondi').textContent = formatEur(totFondi);
+
       const kpiQuoteSubEl = document.getElementById('kpiQuoteSub');
       const splitTitleEl = document.getElementById('splitSummaryTitle');
       const splitDescEl = document.getElementById('splitSummaryDesc');
 
       if (Math.abs(netSplit) < 0.01) {
-        kpiQuoteEl.textContent = 'In pari (€ 0)';
-        kpiQuoteSubEl.textContent = 'Nessun conguaglio aperto';
+        kpiQuoteSubEl.textContent = `${finanzaState.fondi.length} fondi · Quote in pari`;
         splitTitleEl.textContent = 'Tutti i conti condivisi sono in pari';
         splitDescEl.textContent = 'Non ci sono quote pendenti da ricevere o da versare.';
       } else if (netSplit > 0) {
-        kpiQuoteEl.textContent = `+ ${formatEur(netSplit)}`;
-        kpiQuoteSubEl.textContent = 'Credito da ricevere';
+        kpiQuoteSubEl.textContent = `Credito quote: +${formatEur(netSplit)}`;
         splitTitleEl.textContent = `Ti devono ${formatEur(netSplit)}`;
         splitDescEl.textContent = 'Hai anticipato più della tua quota sulle spese condivise aperte.';
       } else {
-        kpiQuoteEl.textContent = `- ${formatEur(Math.abs(netSplit))}`;
-        kpiQuoteSubEl.textContent = 'Quota da versare';
+        kpiQuoteSubEl.textContent = `Da versare: -${formatEur(Math.abs(netSplit))}`;
         splitTitleEl.textContent = `Devi versare ${formatEur(Math.abs(netSplit))}`;
         splitDescEl.textContent = 'Conguaglio a favore del coinquilino/partner.';
       }
 
-      const totFondi = finanzaState.fondi.reduce((acc, f) => acc + f.attuale, 0);
-      document.getElementById('kpiTotaleFondi').textContent = formatEur(totFondi);
-      document.getElementById('kpiFondiSub').textContent = `${finanzaState.fondi.length} salvadanai attivi`;
+      renderFinancialCalendar();
+      renderBudgetAndCategories();
+      populateDynamicFilters();
+      renderMovimentiList();
 
+      /* Bollette */
       const bolGrid = document.getElementById('bolletteGrid');
       bolGrid.innerHTML = '';
-      finanzaState.bollette.forEach(b => {
-        const tuaQuota = (b.importo * (b.quotaTuaPerc / 100)).toFixed(2);
-        const card = document.createElement('article');
-        card.className = 'tool-card';
-        card.innerHTML = `
-          <div>
-            <div class="card-top">
-              <span class="meta-tag">${b.scadenza} • ${b.frequenza}</span>
-              <span class="badge ${b.pagata ? 'status-pill-paid' : 'status-pill-due'}">${b.pagata ? 'Pagata' : 'Da Pagare'}</span>
+      if (finanzaState.bollette.length === 0) {
+        bolGrid.innerHTML = '<div class="empty-state-box" style="grid-column: 1 / -1;">Nessuna bolletta registrata. Usa "+ Registra" e scegli Bolletta.</div>';
+      } else {
+        finanzaState.bollette.forEach(b => {
+          const tuaQuota = (b.importo * (b.quotaTuaPerc / 100)).toFixed(2);
+          const card = document.createElement('article');
+          card.className = 'tool-card';
+          card.innerHTML = `
+            <div>
+              <div class="card-top">
+                <span class="meta-tag">${esc(b.scadenza)} · ${esc(b.frequenza)}</span>
+                <span class="badge ${b.pagata ? 'status-pill-paid' : 'status-pill-due'}">${b.pagata ? 'Pagata' : 'Da Pagare'}</span>
+              </div>
+              <div class="card-title-row">
+                ${renderTypeBadge('bolletta', true)}
+                <h2>${esc(b.fornitore)}</h2>
+              </div>
+              <p class="card-desc">
+                Totale: <strong>${formatEur(b.importo)}</strong><br>
+                Tua quota (${b.quotaTuaPerc}%): <strong>${formatEur(tuaQuota)}</strong> · Anticipa: ${esc(b.pagataDa)}
+              </p>
+              ${b.note ? `<div class="card-note-box"><span class="inline-icon" style="margin-top: 2px;">${TYPE_SVG.nota}</span><span>${esc(b.note)}</span></div>` : ''}
             </div>
-            <h2>${b.fornitore}</h2>
-            <p class="card-desc">
-              Totale: <strong>${formatEur(b.importo)}</strong><br>
-              Tua quota (${b.quotaTuaPerc}%): <strong>${formatEur(tuaQuota)}</strong> • Anticipa: ${b.pagataDa}
-            </p>
-          </div>
-          <div class="card-footer">
-            <button type="button" class="btn" onclick="deleteBolletta(${b.id})">Elimina</button>
-            <button type="button" class="btn ${b.pagata ? '' : 'btn-primary'}" onclick="toggleBollettaPagata(${b.id})">
-              <span>${b.pagata ? 'Riapri' : 'Segna Pagata ✓'}</span>
-            </button>
-          </div>
-        `;
-        bolGrid.appendChild(card);
-      });
+            <div class="card-footer">
+              <div class="inline-btn-group">
+                <button type="button" class="btn btn-mini" data-edit-bol="${b.id}">Modifica</button>
+                <button type="button" class="btn btn-mini btn-ghost" data-del-bol="${b.id}">Elimina</button>
+              </div>
+              <button type="button" class="btn btn-mini ${b.pagata ? '' : 'btn-primary'}" data-toggle-bol="${b.id}">
+                <span>${b.pagata ? 'Riapri' : 'Segna Pagata ✓'}</span>
+              </button>
+            </div>
+          `;
+          bolGrid.appendChild(card);
+        });
+        bolGrid.querySelectorAll('[data-toggle-bol]').forEach(btn => btn.addEventListener('click', () => toggleBollettaPagata(Number(btn.getAttribute('data-toggle-bol')))));
+        bolGrid.querySelectorAll('[data-del-bol]').forEach(btn => btn.addEventListener('click', () => deleteBolletta(Number(btn.getAttribute('data-del-bol')))));
+        bolGrid.querySelectorAll('[data-edit-bol]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const b = finanzaState.bollette.find(x => x.id === Number(btn.getAttribute('data-edit-bol')));
+            if (!b) return;
+            openSmartComposer('bolletta', {
+              id: b.id,
+              bucket: 'bollette',
+              entryType: 'bolletta',
+              title: b.fornitore,
+              amount: b.importo,
+              date: b.scadenza,
+              frequenza: b.frequenza,
+              quotaTuaPerc: b.quotaTuaPerc,
+              pagataDa: b.pagataDa,
+              syncCalendar: b.syncCalendar !== false,
+              note: b.note || ''
+            });
+          });
+        });
+      }
 
+      /* Spese Condivise */
       const spGrid = document.getElementById('speseCondiviseGrid');
       spGrid.innerHTML = '';
-      finanzaState.speseCondivise.forEach(s => {
-        const quotaTua = s.importo * (s.quotaTuaPerc / 100);
-        const quotaAltro = s.importo - quotaTua;
-        const card = document.createElement('article');
-        card.className = 'tool-card';
-        card.innerHTML = `
-          <div>
-            <div class="card-top">
-              <span class="meta-tag">${s.data} • Pagato da: ${s.pagatoDa}</span>
-              <span class="badge ${s.saldata ? 'status-pill-paid' : ''}">${s.saldata ? 'Saldata' : 'Aperta'}</span>
+      if (finanzaState.speseCondivise.length === 0) {
+        spGrid.innerHTML = '<div class="empty-state-box" style="grid-column: 1 / -1;">Nessuna spesa condivisa. Usa "+ Registra" e scegli Condivisa.</div>';
+      } else {
+        finanzaState.speseCondivise.forEach(s => {
+          const quotaTua = s.importo * (s.quotaTuaPerc / 100);
+          const quotaAltro = s.importo - quotaTua;
+          const card = document.createElement('article');
+          card.className = 'tool-card';
+          card.innerHTML = `
+            <div>
+              <div class="card-top">
+                <span class="meta-tag">${esc(s.data)} · Pagato da: ${esc(s.pagatoDa)}</span>
+                <span class="badge ${s.saldata ? 'status-pill-paid' : 'status-pill-due'}">${s.saldata ? 'Saldata' : 'Aperta'}</span>
+              </div>
+              <div class="card-title-row">
+                ${renderTypeBadge('condivisa', true)}
+                <h2>${esc(s.descrizione)}</h2>
+              </div>
+              <p class="card-desc">
+                Totale: <strong>${formatEur(s.importo)}</strong><br>
+                Tua quota (${s.quotaTuaPerc}%): <strong>${formatEur(quotaTua)}</strong> · Quota altro: <strong>${formatEur(quotaAltro)}</strong>
+              </p>
+              ${s.note ? `<div class="card-note-box"><span class="inline-icon" style="margin-top: 2px;">${TYPE_SVG.nota}</span><span>${esc(s.note)}</span></div>` : ''}
             </div>
-            <h2>${s.descrizione}</h2>
-            <p class="card-desc">
-              Totale: <strong>${formatEur(s.importo)}</strong><br>
-              Tua quota (${s.quotaTuaPerc}%): <strong>${formatEur(quotaTua)}</strong> • Quota altro: <strong>${formatEur(quotaAltro)}</strong>
-            </p>
-          </div>
-          <div class="card-footer">
-            <button type="button" class="btn" onclick="deleteSpesaCondivisa(${s.id})">Elimina</button>
-            <button type="button" class="btn ${s.saldata ? '' : 'btn-primary'}" onclick="toggleSpesaSaldata(${s.id})">
-              <span>${s.saldata ? 'Riapri' : 'Segna Saldata'}</span>
-            </button>
-          </div>
-        `;
-        spGrid.appendChild(card);
-      });
-
-      const movGrid = document.getElementById('movimentiGrid');
-      movGrid.innerHTML = '';
-      finanzaState.movimenti.forEach(m => {
-        const isEntrata = m.tipo === 'entrata';
-        const card = document.createElement('article');
-        card.className = 'tool-card';
-        card.innerHTML = `
-          <div>
-            <div class="card-top">
-              <span class="meta-tag">${m.data}</span>
-              <span class="badge">${m.ambito}</span>
+            <div class="card-footer">
+              <div class="inline-btn-group">
+                <button type="button" class="btn btn-mini" data-edit-sp="${s.id}">Modifica</button>
+                <button type="button" class="btn btn-mini btn-ghost" data-del-sp="${s.id}">Elimina</button>
+              </div>
+              <button type="button" class="btn btn-mini ${s.saldata ? '' : 'btn-primary'}" data-toggle-sp="${s.id}">
+                <span>${s.saldata ? 'Riapri' : 'Segna Saldata'}</span>
+              </button>
             </div>
-            <h2>${m.titolo}</h2>
-            <p class="card-desc ${isEntrata ? 'amount-in' : 'amount-out'}">
-              ${isEntrata ? '+ ' : '- '}${formatEur(m.importo)}
-            </p>
-          </div>
-          <div class="card-footer">
-            <span class="meta-tag">${isEntrata ? 'Entrata' : 'Uscita'}</span>
-            <button type="button" class="btn" onclick="deleteMovimento(${m.id})">Elimina</button>
-          </div>
-        `;
-        movGrid.appendChild(card);
-      });
+          `;
+          spGrid.appendChild(card);
+        });
+        spGrid.querySelectorAll('[data-toggle-sp]').forEach(btn => btn.addEventListener('click', () => toggleSpesaSaldata(Number(btn.getAttribute('data-toggle-sp')))));
+        spGrid.querySelectorAll('[data-del-sp]').forEach(btn => btn.addEventListener('click', () => deleteSpesaCondivisa(Number(btn.getAttribute('data-del-sp')))));
+        spGrid.querySelectorAll('[data-edit-sp]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const s = finanzaState.speseCondivise.find(x => x.id === Number(btn.getAttribute('data-edit-sp')));
+            if (!s) return;
+            openSmartComposer('condivisa', {
+              id: s.id,
+              bucket: 'speseCondivise',
+              entryType: 'condivisa',
+              title: s.descrizione,
+              amount: s.importo,
+              date: s.data,
+              pagatoDa: s.pagatoDa,
+              quotaTuaPerc: s.quotaTuaPerc,
+              syncCalendar: !!s.syncCalendar,
+              note: s.note || ''
+            });
+          });
+        });
+      }
 
+      /* Fondi */
       const fondiGrid = document.getElementById('fondiGrid');
       fondiGrid.innerHTML = '';
-      finanzaState.fondi.forEach(f => {
-        const pct = Math.min(100, Math.round((f.attuale / Math.max(1, f.target)) * 100));
-        const card = document.createElement('article');
-        card.className = 'tool-card';
-        card.innerHTML = `
-          <div>
-            <div class="card-top">
-              <span class="meta-tag">Obiettivo: ${formatEur(f.target)}</span>
-              <span class="badge">${pct}%</span>
+      if (finanzaState.fondi.length === 0) {
+        fondiGrid.innerHTML = '<div class="empty-state-box" style="grid-column: 1 / -1;">Nessun fondo attivo. Usa "+ Registra" e scegli Fondo.</div>';
+      } else {
+        finanzaState.fondi.forEach(f => {
+          const pct = Math.min(100, Math.round((f.attuale / Math.max(1, f.target)) * 100));
+          const card = document.createElement('article');
+          card.className = 'tool-card';
+          card.innerHTML = `
+            <div>
+              <div class="card-top">
+                <span class="meta-tag">Obiettivo: ${formatEur(f.target)}</span>
+                <span class="badge">${pct}%</span>
+              </div>
+              <div class="card-title-row">
+                ${renderTypeBadge('fondo', true)}
+                <h2>${esc(f.nome)}</h2>
+              </div>
+              <p style="margin-bottom: 10px; font-variant-numeric: tabular-nums;">Accantonato: <strong>${formatEur(f.attuale)}</strong></p>
+              <div class="progress-track" style="margin-bottom: 12px;">
+                <div class="progress-fill" style="width: ${pct}%;"></div>
+              </div>
+              ${f.note ? `<div class="card-note-box"><span class="inline-icon" style="margin-top: 2px;">${TYPE_SVG.nota}</span><span>${esc(f.note)}</span></div>` : ''}
             </div>
-            <h2>${f.nome}</h2>
-            <p>Accantonato: <strong>${formatEur(f.attuale)}</strong></p>
-            <div class="progress-track">
-              <div class="progress-fill" style="width: ${pct}%;"></div>
+            <div class="card-footer">
+              <div class="inline-btn-group">
+                <button type="button" class="btn btn-mini" data-edit-fondo="${f.id}">Modifica</button>
+                <button type="button" class="btn btn-mini btn-ghost" data-del-fondo="${f.id}">Elimina</button>
+              </div>
+              <div class="inline-btn-group">
+                <button type="button" class="btn btn-mini" data-delta-fondo="${f.id}" data-delta="-25">-25</button>
+                <button type="button" class="btn btn-mini" data-delta-fondo="${f.id}" data-delta="25">+25</button>
+                <button type="button" class="btn btn-mini btn-primary" data-delta-fondo="${f.id}" data-delta="50"><span>+50</span></button>
+              </div>
             </div>
-          </div>
-          <div class="card-footer">
-            <button type="button" class="btn" onclick="deleteFondo(${f.id})">Elimina</button>
-            <div class="inline-btn-group">
-              <button type="button" class="btn" onclick="addToFondo(${f.id}, 25)">+ € 25</button>
-              <button type="button" class="btn btn-primary" onclick="addToFondo(${f.id}, 50)"><span>+ € 50</span></button>
-            </div>
-          </div>
-        `;
-        fondiGrid.appendChild(card);
-      });
+          `;
+          fondiGrid.appendChild(card);
+        });
+        fondiGrid.querySelectorAll('[data-delta-fondo]').forEach(btn => {
+          btn.addEventListener('click', () => addToFondo(Number(btn.getAttribute('data-delta-fondo')), Number(btn.getAttribute('data-delta'))));
+        });
+        fondiGrid.querySelectorAll('[data-del-fondo]').forEach(btn => btn.addEventListener('click', () => deleteFondo(Number(btn.getAttribute('data-del-fondo')))));
+        fondiGrid.querySelectorAll('[data-edit-fondo]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const f = finanzaState.fondi.find(x => x.id === Number(btn.getAttribute('data-edit-fondo')));
+            if (!f) return;
+            openSmartComposer('fondo', {
+              id: f.id,
+              bucket: 'fondi',
+              entryType: 'fondo',
+              title: f.nome,
+              amount: f.target,
+              attuale: f.attuale,
+              note: f.note || ''
+            });
+          });
+        });
+      }
+    }
+
+    function switchTab(tabName) {
+      activeTab = tabName;
+      document.querySelectorAll('[data-fin-tab]').forEach(b => b.classList.toggle('active', b.getAttribute('data-fin-tab') === activeTab));
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('active', p.id === `panel-${activeTab}`));
     }
 
     window.addEventListener('DOMContentLoaded', () => {
-      try {
-        const saved = localStorage.getItem(STORAGE_KEY_FINANZA);
-        if (saved) {
-          const parsed = JSON.parse(saved);
-          finanzaState = {
-            bollette: parsed.bollette || [],
-            speseCondivise: parsed.speseCondivise || [],
-            movimenti: parsed.movimenti || [],
-            fondi: parsed.fondi || []
-          };
-        }
-      } catch (e) {}
-
-      const todayStr = new Date().toISOString().split('T')[0];
-      document.getElementById('bolScadenza').value = todayStr;
-      document.getElementById('spData').value = todayStr;
-      document.getElementById('movData').value = todayStr;
+      const saved = WorkspaceHub.loadStorage(STORAGE_KEY_FINANZA, null);
+      if (saved && typeof saved === 'object') {
+        finanzaState = {
+          budgetMensile: Number(saved.budgetMensile) || 1200,
+          bollette: Array.isArray(saved.bollette) ? saved.bollette : [],
+          speseCondivise: Array.isArray(saved.speseCondivise) ? saved.speseCondivise : [],
+          movimenti: Array.isArray(saved.movimenti) ? saved.movimenti : [],
+          fondi: Array.isArray(saved.fondi) ? saved.fondi : []
+        };
+      }
 
       const monthName = new Date().toLocaleDateString('it-IT', { month: 'long', year: 'numeric' });
       document.getElementById('finanzaMonthBadge').textContent = monthName.charAt(0).toUpperCase() + monthName.slice(1);
 
+      /* Tabs */
       document.querySelectorAll('[data-fin-tab]').forEach(btn => {
+        btn.addEventListener('click', () => switchTab(btn.getAttribute('data-fin-tab')));
+      });
+
+      /* Navigazione Calendario Finanziario */
+      document.getElementById('finCalPrevBtn').addEventListener('click', () => {
+        displayedCalMonth.setMonth(displayedCalMonth.getMonth() - 1);
+        renderFinancialCalendar();
+      });
+      document.getElementById('finCalNextBtn').addEventListener('click', () => {
+        displayedCalMonth.setMonth(displayedCalMonth.getMonth() + 1);
+        renderFinancialCalendar();
+      });
+      document.getElementById('finCalTodayBtn').addEventListener('click', () => {
+        selectedCalDate = todayIso;
+        displayedCalMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+        renderFinancialCalendar();
+      });
+      document.getElementById('addOnSelectedDateBtn').addEventListener('click', () => {
+        openSmartComposer('uscita', null, selectedCalDate);
+      });
+
+      /* Budget Editor */
+      const budgetEditor = document.getElementById('budgetInlineEditor');
+      const budgetInput = document.getElementById('budgetInput');
+      document.getElementById('editBudgetBtn').addEventListener('click', () => {
+        budgetInput.value = finanzaState.budgetMensile || 1200;
+        budgetEditor.classList.toggle('open');
+        if (budgetEditor.classList.contains('open')) budgetInput.focus();
+      });
+      document.getElementById('cancelBudgetBtn').addEventListener('click', () => budgetEditor.classList.remove('open'));
+      document.getElementById('saveBudgetBtn').addEventListener('click', () => {
+        const val = parseFloat(budgetInput.value);
+        if (val >= 50) {
+          finanzaState.budgetMensile = val;
+          budgetEditor.classList.remove('open');
+          saveFinanzaState();
+          WorkspaceHub.showToast(`Budget mensile aggiornato a ${formatEur(val)}`);
+        }
+      });
+
+      /* Smart Composer Drawer */
+      document.getElementById('openSmartComposerBtn').addEventListener('click', () => openSmartComposer());
+      document.getElementById('closeSmartComposerBtn').addEventListener('click', closeSmartComposer);
+      composerOverlay.addEventListener('click', (e) => { if (e.target === composerOverlay) closeSmartComposer(); });
+
+      document.querySelectorAll('.composer-type-btn').forEach(btn => {
+        btn.addEventListener('click', () => setComposerType(btn.getAttribute('data-entry-type')));
+      });
+
+      document.querySelectorAll('[data-add-amt]').forEach(btn => {
         btn.addEventListener('click', () => {
-          activeTab = btn.getAttribute('data-fin-tab');
-          document.querySelectorAll('[data-fin-tab]').forEach(b => b.classList.toggle('active', b.getAttribute('data-fin-tab') === activeTab));
-          document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('active', p.id === `panel-${activeTab}`));
+          const input = document.getElementById('entryAmount');
+          const cur = parseFloat(input.value) || 0;
+          const delta = parseFloat(btn.getAttribute('data-add-amt')) || 0;
+          input.value = (cur + delta).toFixed(2);
         });
       });
 
-      document.getElementById('bollettaForm').addEventListener('submit', (e) => {
+      /* Salvataggio dal Bottone Unico */
+      document.getElementById('smartFinanceForm').addEventListener('submit', (e) => {
         e.preventDefault();
-        finanzaState.bollette.unshift({
-          id: Date.now(),
-          fornitore: document.getElementById('bolFornitore').value.trim(),
-          importo: parseFloat(document.getElementById('bolImporto').value) || 0,
-          scadenza: document.getElementById('bolScadenza').value,
-          frequenza: document.getElementById('bolFrequenza').value,
-          quotaTuaPerc: parseInt(document.getElementById('bolQuotaTua').value, 10),
-          pagataDa: document.getElementById('bolPagataDa').value,
-          pagata: false
-        });
-        e.target.reset();
-        document.getElementById('bolScadenza').value = todayStr;
+        const title = document.getElementById('entryTitle').value.trim();
+        const amount = parseFloat(document.getElementById('entryAmount').value) || 0;
+        const date = document.getElementById('entryDate').value || todayIso;
+        const note = document.getElementById('entryNotes').value.trim();
+        const syncCalendar = entrySyncCalendar.checked;
+        const editId = editRecordIdEl.value ? Number(editRecordIdEl.value) : null;
+
+        if (composerType === 'uscita' || composerType === 'entrata') {
+          const ambito = document.getElementById('entryCategory').value;
+          const metodo = document.getElementById('entryMethod').value;
+          if (editId) {
+            const target = finanzaState.movimenti.find(m => m.id === editId);
+            if (target) {
+              target.titolo = title;
+              target.importo = amount;
+              target.ambito = ambito;
+              target.metodo = metodo;
+              target.data = date;
+              target.syncCalendar = syncCalendar;
+              target.note = note;
+            }
+            WorkspaceHub.showToast('Movimento aggiornato');
+          } else {
+            finanzaState.movimenti.unshift({
+              id: Date.now(),
+              tipo: composerType,
+              titolo: title,
+              importo: amount,
+              ambito,
+              metodo,
+              data: date,
+              syncCalendar,
+              note
+            });
+            selectedCalDate = date;
+            WorkspaceHub.showToast(syncCalendar ? 'Registrato e aggiunto al Calendario' : (composerType === 'uscita' ? 'Spesa registrata' : 'Entrata registrata'));
+          }
+        } else if (composerType === 'bolletta') {
+          const frequenza = document.getElementById('entryFrequenza').value;
+          const quotaTuaPerc = parseInt(document.getElementById('entryBolQuota').value, 10);
+          const pagataDa = document.getElementById('entryBolPagataDa').value;
+          if (editId) {
+            const target = finanzaState.bollette.find(b => b.id === editId);
+            if (target) {
+              target.fornitore = title;
+              target.importo = amount;
+              target.scadenza = date;
+              target.frequenza = frequenza;
+              target.quotaTuaPerc = quotaTuaPerc;
+              target.pagataDa = pagataDa;
+              target.syncCalendar = syncCalendar;
+              target.note = note;
+            }
+            WorkspaceHub.showToast('Bolletta aggiornata');
+          } else {
+            finanzaState.bollette.unshift({
+              id: Date.now(),
+              fornitore: title,
+              importo: amount,
+              scadenza: date,
+              frequenza,
+              quotaTuaPerc,
+              pagataDa,
+              pagata: false,
+              syncCalendar,
+              note
+            });
+            selectedCalDate = date;
+            WorkspaceHub.showToast(syncCalendar ? 'Bolletta registrata e sincronizzata nel Calendario' : 'Bolletta registrata');
+          }
+        } else if (composerType === 'condivisa') {
+          const pagatoDa = document.getElementById('entrySpPagatoDa').value;
+          const quotaTuaPerc = parseInt(document.getElementById('entrySpQuota').value, 10);
+          if (editId) {
+            const target = finanzaState.speseCondivise.find(s => s.id === editId);
+            if (target) {
+              target.descrizione = title;
+              target.importo = amount;
+              target.pagatoDa = pagatoDa;
+              target.quotaTuaPerc = quotaTuaPerc;
+              target.data = date;
+              target.syncCalendar = syncCalendar;
+              target.note = note;
+            }
+            WorkspaceHub.showToast('Spesa condivisa aggiornata');
+          } else {
+            finanzaState.speseCondivise.unshift({
+              id: Date.now(),
+              descrizione: title,
+              importo: amount,
+              pagatoDa,
+              quotaTuaPerc,
+              data: date,
+              saldata: false,
+              syncCalendar,
+              note
+            });
+            selectedCalDate = date;
+            WorkspaceHub.showToast('Spesa condivisa aggiunta');
+          }
+        } else if (composerType === 'fondo') {
+          const attuale = parseFloat(document.getElementById('entryFondoAttuale').value) || 0;
+          if (editId) {
+            const target = finanzaState.fondi.find(f => f.id === editId);
+            if (target) {
+              target.nome = title;
+              target.target = Math.max(1, amount);
+              target.attuale = attuale;
+              target.note = note;
+            }
+            WorkspaceHub.showToast('Fondo aggiornato');
+          } else {
+            finanzaState.fondi.unshift({
+              id: Date.now(),
+              nome: title,
+              attuale,
+              target: Math.max(1, amount),
+              note
+            });
+            switchTab('fondi');
+            WorkspaceHub.showToast('Nuovo fondo creato');
+          }
+        }
+
+        closeSmartComposer();
         saveFinanzaState();
-        showToast('Bolletta registrata');
       });
 
-      document.getElementById('spesaCondivisaForm').addEventListener('submit', (e) => {
-        e.preventDefault();
-        finanzaState.speseCondivise.unshift({
-          id: Date.now(),
-          descrizione: document.getElementById('spDesc').value.trim(),
-          importo: parseFloat(document.getElementById('spImporto').value) || 0,
-          pagatoDa: document.getElementById('spPagatoDa').value,
-          quotaTuaPerc: parseInt(document.getElementById('spQuotaTua').value, 10),
-          data: document.getElementById('spData').value,
-          saldata: false
-        });
-        e.target.reset();
-        document.getElementById('spData').value = todayStr;
-        saveFinanzaState();
-        showToast('Spesa condivisa aggiunta');
+      /* Filtri spese live */
+      ['movSearchInput', 'movTypeFilter', 'movCatFilter', 'movMonthFilter', 'movSortSelect'].forEach(id => {
+        const el = document.getElementById(id);
+        el.addEventListener(id === 'movSearchInput' ? 'input' : 'change', renderMovimentiList);
       });
 
+      document.getElementById('resetFiltersBtn').addEventListener('click', () => {
+        document.getElementById('movSearchInput').value = '';
+        document.getElementById('movTypeFilter').value = 'all';
+        document.getElementById('movCatFilter').value = 'all';
+        document.getElementById('movMonthFilter').value = 'all';
+        document.getElementById('movSortSelect').value = 'date-desc';
+        renderMovimentiList();
+      });
+
+      /* Spese condivise actions */
       document.getElementById('settleAllSplitsBtn').addEventListener('click', () => {
         finanzaState.speseCondivise.forEach(s => { s.saldata = true; });
         saveFinanzaState();
-        showToast('Tutti i conti condivisi sono stati saldati!');
+        WorkspaceHub.showToast('Tutti i conti condivisi sono stati saldati');
       });
 
-      document.getElementById('copySplitSummaryBtn').addEventListener('click', () => {
+      document.getElementById('copySplitSummaryBtn').addEventListener('click', async () => {
         const net = computeNetSplitBalance();
         const openItems = finanzaState.speseCondivise.filter(s => !s.saldata);
         const lines = [
           'RIEPILOGO SPESE & UTENZE CONDIVISE',
-          ...openItems.map(s => `- ${s.descrizione} (${s.data}): Totale ${formatEur(s.importo)} | Pagato da ${s.pagatoDa} | Quota tua ${s.quotaTuaPerc}%`),
+          ...openItems.map(s => `- ${s.descrizione} (${s.data}): Totale ${formatEur(s.importo)} | Pagato da ${s.pagatoDa} | Quota tua ${s.quotaTuaPerc}%${s.note ? ' | Note: ' + s.note : ''}`),
           '',
           net > 0 ? `SALDO FINALE: Ti devono ${formatEur(net)}` : (net < 0 ? `SALDO FINALE: Devi dare ${formatEur(Math.abs(net))}` : 'SALDO FINALE: In pari (€ 0,00)')
         ];
-        copyModernClipboard(lines.join('\n'), 'Riepilogo quote copiato negli appunti');
-      });
-
-      document.getElementById('movimentoForm').addEventListener('submit', (e) => {
-        e.preventDefault();
-        finanzaState.movimenti.unshift({
-          id: Date.now(),
-          tipo: document.getElementById('movTipo').value,
-          titolo: document.getElementById('movTitolo').value.trim(),
-          importo: parseFloat(document.getElementById('movImporto').value) || 0,
-          ambito: document.getElementById('movAmbito').value,
-          data: document.getElementById('movData').value
-        });
-        e.target.reset();
-        document.getElementById('movData').value = todayStr;
-        saveFinanzaState();
-        showToast('Movimento registrato');
-      });
-
-      document.getElementById('fondoForm').addEventListener('submit', (e) => {
-        e.preventDefault();
-        finanzaState.fondi.unshift({
-          id: Date.now(),
-          nome: document.getElementById('fondoNome').value.trim(),
-          attuale: parseFloat(document.getElementById('fondoAttuale').value) || 0,
-          target: parseFloat(document.getElementById('fondoTarget').value) || 100
-        });
-        e.target.reset();
-        saveFinanzaState();
-        showToast('Nuovo fondo creato');
-      });
-
-      document.getElementById('importFromPreventiviBtn').addEventListener('click', () => {
         try {
-          const prevRaw = localStorage.getItem('ws_module_preventivi');
-          if (!prevRaw) {
-            showToast('Nessun preventivo trovato in memoria');
-            return;
-          }
-          const preventivi = JSON.parse(prevRaw);
-          const approvati = preventivi.filter(p => p.stato === 'Approvato' || p.stato === 'Consegnato');
-          if (approvati.length === 0) {
-            showToast('Nessun preventivo Approvato o Consegnato da importare');
-            return;
-          }
-          let importedCount = 0;
-          approvati.forEach(p => {
-            const importId = `prev_${p.id}`;
-            const alreadyImported = finanzaState.movimenti.some(m => m.refId === importId);
-            if (!alreadyImported) {
-              finanzaState.movimenti.unshift({
-                id: Date.now() + importedCount,
-                refId: importId,
-                tipo: 'entrata',
-                titolo: `Preventivo: ${p.cliente} — ${p.attivita}`,
-                importo: +(p.ore * p.tariffa).toFixed(2),
-                ambito: 'Lavoro & Progetti',
-                data: p.scadenza || todayStr
-              });
-              importedCount++;
-            }
-          });
-          if (importedCount > 0) {
-            saveFinanzaState();
-            showToast(`Importat${importedCount === 1 ? 'o' : 'i'} ${importedCount} preventiv${importedCount === 1 ? 'o' : 'i'} come entrate!`);
-          } else {
-            showToast('I preventivi approvati sono già presenti nel flusso di cassa');
-          }
-        } catch (err) {
-          showToast('Errore durante l’importazione dai preventivi');
+          await navigator.clipboard.writeText(lines.join('\n'));
+          WorkspaceHub.showToast('Riepilogo quote copiato negli appunti');
+        } catch (e) {
+          WorkspaceHub.showToast('Impossibile copiare automaticamente');
         }
       });
 
+      /* Importa da Preventivi */
+      document.getElementById('importFromPreventiviBtn').addEventListener('click', () => {
+        const preventivi = WorkspaceHub.loadStorage('ws_module_preventivi', []);
+        if (!Array.isArray(preventivi) || preventivi.length === 0) {
+          WorkspaceHub.showToast('Nessun preventivo trovato in memoria');
+          return;
+        }
+        const approvati = preventivi.filter(p => p.stato === 'Approvato' || p.stato === 'Consegnato');
+        if (approvati.length === 0) {
+          WorkspaceHub.showToast('Nessun preventivo Approvato o Consegnato da importare');
+          return;
+        }
+        let importedCount = 0;
+        approvati.forEach(p => {
+          const importId = `prev_${p.id}`;
+          const alreadyImported = finanzaState.movimenti.some(m => m.refId === importId);
+          if (!alreadyImported) {
+            finanzaState.movimenti.unshift({
+              id: Date.now() + importedCount,
+              refId: importId,
+              tipo: 'entrata',
+              titolo: `Preventivo: ${p.cliente} — ${p.attivita}`,
+              importo: +((Number(p.ore) || 0) * (Number(p.tariffa) || 0)).toFixed(2),
+              ambito: 'Lavoro & Progetti',
+              metodo: 'Bonifico',
+              data: p.scadenza || todayIso,
+              syncCalendar: false,
+              note: p.note || `${p.ore}h × ${formatEur(p.tariffa)}`
+            });
+            importedCount++;
+          }
+        });
+        if (importedCount > 0) {
+          saveFinanzaState();
+          switchTab('cassa');
+          WorkspaceHub.showToast(`Importat${importedCount === 1 ? 'o' : 'i'} ${importedCount} preventiv${importedCount === 1 ? 'o' : 'i'} come entrate`);
+        } else {
+          WorkspaceHub.showToast('I preventivi approvati sono già nel flusso di cassa');
+        }
+      });
+
+      /* Export JSON & CSV */
       document.getElementById('exportFinanzaJsonBtn').addEventListener('click', () => {
-        const a = document.createElement('a');
-        a.href = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(finanzaState, null, 2));
-        a.download = "workspace-finanza.json";
-        a.click();
-        showToast('Backup Finanza JSON scaricato');
+        WorkspaceHub.downloadJson(finanzaState, 'workspace-finanza.json');
+        WorkspaceHub.showToast('Backup Finanza JSON scaricato');
       });
 
       document.getElementById('exportFinanzaCsvBtn').addEventListener('click', () => {
-        const headers = ['tipo', 'titolo', 'importo', 'ambito', 'data'];
-        const rows = finanzaState.movimenti.map(m => headers.map(h => `"${String(m[h] || '').replace(/"/g, '""')}"`).join(','));
-        const a = document.createElement('a');
-        a.href = "data:text/csv;charset=utf-8," + encodeURIComponent([headers.join(','), ...rows].join('\n'));
-        a.download = "workspace-movimenti-finanza.csv";
-        a.click();
-        showToast('Movimenti CSV esportati');
+        WorkspaceHub.downloadCsv(['tipo', 'titolo', 'importo', 'ambito', 'metodo', 'data', 'note'], finanzaState.movimenti, 'workspace-movimenti-finanza.csv');
+        WorkspaceHub.showToast('Movimenti CSV esportati (con note)');
       });
 
+      /* Scorciatoie tastiera */
+      document.addEventListener('keydown', (e) => {
+        const tag = (document.activeElement && document.activeElement.tagName || '').toLowerCase();
+        const inField = tag === 'input' || tag === 'textarea' || tag === 'select';
+        if (e.key.toLowerCase() === 'n' && !inField && !e.metaKey && !e.ctrlKey && !e.altKey) {
+          e.preventDefault();
+          openSmartComposer();
+        } else if (e.key === 'Escape') {
+          closeSmartComposer();
+          budgetEditor.classList.remove('open');
+        }
+      });
+
+      syncFinanceToCalendar();
       renderAllFinanza();
     });
   </script>

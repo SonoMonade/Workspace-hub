@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Gestione Attività & Preventivi — Workspace Hub</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./style.css">
+  <style>
+    .kpi-card {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-card);
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .kpi-card.highlight-primary { border-color: rgba(176, 74, 51, 0.35); }
+    .kpi-card.highlight-secondary { border-color: rgba(29, 92, 107, 0.35); }
+    .kpi-value {
+      font-size: 1.45rem;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      font-variant-numeric: tabular-nums;
+      color: var(--color-ink);
+      line-height: 1.25;
+    }
+    .kpi-sub { font-size: 0.8rem; color: var(--color-muted); }
+    .live-total-box {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 16px;
+      background-color: var(--color-secondary-soft);
+      border: 1px solid rgba(29, 92, 107, 0.2);
+      border-radius: var(--radius-control);
+      margin-top: 14px;
+    }
+    .live-total-amount {
+      font-size: 1.2rem;
+      font-weight: 700;
+      color: var(--color-secondary);
+      font-variant-numeric: tabular-nums;
+    }
+    .status-select {
+      min-height: 32px;
+      padding: 0 10px;
+      border-radius: 6px;
+      border: 1px solid var(--color-border);
+      background-color: var(--bg-canvas);
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--color-ink);
+      cursor: pointer;
+    }
+    .status-select.is-approved {
+      border-color: rgba(29, 92, 107, 0.35);
+      background-color: var(--color-secondary-soft);
+      color: var(--color-secondary);
+    }
+    .status-select.is-working {
+      border-color: rgba(176, 74, 51, 0.35);
+      background-color: var(--color-primary-soft);
+      color: var(--color-primary);
+    }
+    .quote-amount {
+      font-size: 1.15rem;
+      font-weight: 600;
+      color: var(--color-ink);
+      font-variant-numeric: tabular-nums;
+    }
+    .quote-meta-line {
+      font-size: 0.82rem;
+      color: var(--color-muted);
+      font-variant-numeric: tabular-nums;
+      margin-bottom: 10px;
+    }
+    .card-actions-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .empty-box {
+      grid-column: 1 / -1;
+      background-color: var(--bg-surface);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-card);
+      padding: 36px 20px;
+      text-align: center;
+      color: var(--color-muted);
+    }
+  </style>
+</head>
+<body>
+  <div class="workspace-wrapper full-width-module">
+    <header class="top-bar">
+      <div class="top-bar-inner">
+        <a href="./index.html" class="btn btn-ghost">← Dashboard</a>
+        <div class="top-actions">
+          <a href="./finanza.html" class="btn btn-cloud">Apri Finanza</a>
+          <a href="./calendario.html" class="btn btn-ghost">Calendario</a>
+          <button type="button" class="btn" id="exportPrevCsvBtn">CSV</button>
+          <button type="button" class="btn" id="exportPrevJsonBtn">JSON</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="main-content">
+      <div class="section-header">
+        <div>
+          <h1>Gestione Attività & Preventivi</h1>
+          <p>Calcola tariffe, gestisci consegne e sincronizza automaticamente entrate in Finanza e scadenze nel Calendario.</p>
+        </div>
+        <span class="badge" id="prevCounterBadge">0 preventivi</span>
+      </div>
+
+      <section class="kpi-grid" aria-label="Riepilogo preventivi">
+        <div class="kpi-card highlight-secondary">
+          <span class="meta-tag">Approvati & Consegnati</span>
+          <div class="kpi-value" id="kpiApprovati">€ 0,00</div>
+          <span class="kpi-sub" id="kpiApprovatiSub">Pronti per Finanza</span>
+        </div>
+        <div class="kpi-card highlight-primary">
+          <span class="meta-tag">In Lavorazione / Inviati</span>
+          <div class="kpi-value" id="kpiInCorso">€ 0,00</div>
+          <span class="kpi-sub" id="kpiInCorsoSub">0 attività aperte</span>
+        </div>
+        <div class="kpi-card">
+          <span class="meta-tag">Ore Pianificate</span>
+          <div class="kpi-value" id="kpiOreTotali">0 h</div>
+          <span class="kpi-sub">Carico sui progetti attivi</span>
+        </div>
+        <div class="kpi-card">
+          <span class="meta-tag">Tariffa Oraria Media</span>
+          <div class="kpi-value" id="kpiTariffaMedia">€ 0,00</div>
+          <span class="kpi-sub">Media su tutti i preventivi</span>
+        </div>
+      </section>
+
+      <div class="tool-card card-spacer">
+        <h2>Nuovo Preventivo / Attività</h2>
+        <form id="preventivoForm" class="form-grid">
+          <div class="form-group">
+            <label for="prevCliente">Cliente / Committente</label>
+            <input type="text" id="prevCliente" class="form-control" required placeholder="Es. Studio Architettura Rossi">
+          </div>
+          <div class="form-group">
+            <label for="prevAttivita">Attività / Progetto</label>
+            <input type="text" id="prevAttivita" class="form-control" required placeholder="Es. Restyling sito e schede prodotto">
+          </div>
+          <div class="form-group">
+            <label for="prevOre">Ore Stimate</label>
+            <input type="number" id="prevOre" class="form-control" step="0.5" min="0.5" value="8" required>
+          </div>
+          <div class="form-group">
+            <label for="prevTariffa">Tariffa Oraria (€)</label>
+            <input type="number" id="prevTariffa" class="form-control" step="1" min="1" value="55" required>
+          </div>
+          <div class="form-group">
+            <label for="prevScadenza">Data Consegna</label>
+            <input type="date" id="prevScadenza" class="form-control" required>
+          </div>
+          <div class="form-group">
+            <label for="prevStato">Stato</label>
+            <select id="prevStato" class="form-control">
+              <option value="Bozza">Bozza</option>
+              <option value="Inviato">Inviato</option>
+              <option value="In Lavorazione" selected>In Lavorazione</option>
+              <option value="Approvato">Approvato</option>
+              <option value="Consegnato">Consegnato</option>
+            </select>
+          </div>
+          <div class="form-group" style="grid-column: 1 / -1;">
+            <label for="prevNote">Note / Deliverable inclusi</label>
+            <input type="text" id="prevNote" class="form-control" placeholder="Es. 2 revisioni incluse, consegna file sorgenti">
+          </div>
+          <div style="grid-column: 1 / -1;">
+            <div class="live-total-box">
+              <span class="meta-tag" style="color: var(--color-secondary);">Totale Stimato (netto)</span>
+              <span class="live-total-amount" id="liveTotalPreview">€ 440,00</span>
+            </div>
+          </div>
+          <div class="form-actions-end">
+            <button type="submit" class="btn btn-primary"><span>Salva Preventivo</span></button>
+          </div>
+        </form>
+      </div>
+
+      <div class="workspace-toolbar">
+        <div class="filter-bar" id="statusFilterBar">
+          <button type="button" class="chip active" data-status="all">Tutti</button>
+          <button type="button" class="chip" data-status="In Lavorazione">In Lavorazione</button>
+          <button type="button" class="chip" data-status="Approvato">Approvato</button>
+          <button type="button" class="chip" data-status="Inviato">Inviato</button>
+          <button type="button" class="chip" data-status="Consegnato">Consegnato</button>
+          <button type="button" class="chip" data-status="Bozza">Bozza</button>
+        </div>
+        <div class="search-box">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke-width="2">
+            <circle cx="11" cy="11" r="8"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          </svg>
+          <input type="search" id="prevSearchInput" placeholder="Filtra cliente o progetto...">
+        </div>
+      </div>
+
+      <section class="tools-grid" id="preventiviGrid"></section>
+    </main>
+  </div>
+
+  <div class="toast-box" id="toastBox" role="status" aria-live="polite">
+    <span class="toast-dot"></span>
+    <span id="toastMessage">Operazione completata</span>
+  </div>
+
+  <script src="./hub-core.js"></script>
+  <script>
+    const STORAGE_KEY_PREVENTIVI = 'ws_module_preventivi';
+    const STATUS_OPTIONS = ['Bozza', 'Inviato', 'In Lavorazione', 'Approvato', 'Consegnato'];
+
+    const todayIso = new Date().toISOString().split('T')[0];
+    const plusDays = (n) => {
+      const d = new Date();
+      d.setDate(d.getDate() + n);
+      return d.toISOString().split('T')[0];
+    };
+
+    const defaultPreventivi = [
+      {
+        id: 501,
+        cliente: 'Laboratorio Editoriale Nord',
+        attivita: 'Impaginazione catalogo e griglia tipografica',
+        ore: 12,
+        tariffa: 55,
+        scadenza: plusDays(5),
+        stato: 'In Lavorazione',
+        note: 'Consegna PDF stampa + file sorgenti'
+      },
+      {
+        id: 502,
+        cliente: 'Istituto Comprensivo Galilei',
+        attivita: 'Workshop accessibilità e materiali DSA',
+        ore: 6,
+        tariffa: 65,
+        scadenza: plusDays(10),
+        stato: 'Approvato',
+        note: 'Include dispensa operativa e kit schede CAA'
+      }
+    ];
+
+    let preventiviList = WorkspaceHub.loadStorage(STORAGE_KEY_PREVENTIVI, null);
+    if (!Array.isArray(preventiviList)) {
+      preventiviList = defaultPreventivi;
+      WorkspaceHub.saveStorage(STORAGE_KEY_PREVENTIVI, preventiviList);
+    }
+
+    let activeStatusFilter = 'all';
+
+    const oreInput = document.getElementById('prevOre');
+    const tariffaInput = document.getElementById('prevTariffa');
+    const scadenzaInput = document.getElementById('prevScadenza');
+    const liveTotalPreview = document.getElementById('liveTotalPreview');
+    const gridEl = document.getElementById('preventiviGrid');
+    const searchEl = document.getElementById('prevSearchInput');
+
+    scadenzaInput.value = plusDays(7);
+
+    function updateLiveTotal() {
+      const ore = parseFloat(oreInput.value) || 0;
+      const tariffa = parseFloat(tariffaInput.value) || 0;
+      liveTotalPreview.textContent = WorkspaceHub.formatEuro(ore * tariffa);
+    }
+
+    oreInput.addEventListener('input', updateLiveTotal);
+    tariffaInput.addEventListener('input', updateLiveTotal);
+    updateLiveTotal();
+
+    function saveAndRender() {
+      WorkspaceHub.saveStorage(STORAGE_KEY_PREVENTIVI, preventiviList);
+      renderKpis();
+      renderList();
+    }
+
+    function renderKpis() {
+      let totApprovati = 0;
+      let countApprovati = 0;
+      let totInCorso = 0;
+      let countInCorso = 0;
+      let oreAttive = 0;
+      let sumTariffe = 0;
+
+      preventiviList.forEach(p => {
+        const importo = (Number(p.ore) || 0) * (Number(p.tariffa) || 0);
+        sumTariffe += Number(p.tariffa) || 0;
+        if (p.stato === 'Approvato' || p.stato === 'Consegnato') {
+          totApprovati += importo;
+          countApprovati++;
+        } else if (p.stato === 'In Lavorazione' || p.stato === 'Inviato') {
+          totInCorso += importo;
+          countInCorso++;
+        }
+        if (p.stato === 'In Lavorazione' || p.stato === 'Approvato') {
+          oreAttive += Number(p.ore) || 0;
+        }
+      });
+
+      const mediaTariffa = preventiviList.length > 0 ? sumTariffe / preventiviList.length : 0;
+
+      document.getElementById('kpiApprovati').textContent = WorkspaceHub.formatEuro(totApprovati);
+      document.getElementById('kpiApprovatiSub').textContent = `${countApprovati} pronti per Finanza`;
+      document.getElementById('kpiInCorso').textContent = WorkspaceHub.formatEuro(totInCorso);
+      document.getElementById('kpiInCorsoSub').textContent = `${countInCorso} trattative / attività`;
+      document.getElementById('kpiOreTotali').textContent = `${oreAttive} h`;
+      document.getElementById('kpiTariffaMedia').textContent = WorkspaceHub.formatEuro(mediaTariffa);
+      document.getElementById('prevCounterBadge').textContent = `${preventiviList.length} preventiv${preventiviList.length === 1 ? 'o' : 'i'}`;
+    }
+
+    function renderList() {
+      const q = searchEl.value.toLowerCase().trim();
+      gridEl.innerHTML = '';
+
+      const filtered = preventiviList.filter(p => {
+        const matchStatus = activeStatusFilter === 'all' || p.stato === activeStatusFilter;
+        const matchText = !q ||
+          (p.cliente || '').toLowerCase().includes(q) ||
+          (p.attivita || '').toLowerCase().includes(q) ||
+          (p.note || '').toLowerCase().includes(q);
+        return matchStatus && matchText;
+      });
+
+      if (filtered.length === 0) {
+        gridEl.innerHTML = `<div class="empty-box">Nessun preventivo corrisponde ai filtri attuali.</div>`;
+        return;
+      }
+
+      filtered.forEach((p, idx) => {
+        const totale = (Number(p.ore) || 0) * (Number(p.tariffa) || 0);
+        const statusClass = (p.stato === 'Approvato' || p.stato === 'Consegnato')
+          ? 'is-approved'
+          : (p.stato === 'In Lavorazione' ? 'is-working' : '');
+
+        const optionsHtml = STATUS_OPTIONS.map(st =>
+          `<option value="${st}" ${p.stato === st ? 'selected' : ''}>${st}</option>`
+        ).join('');
+
+        const card = document.createElement('article');
+        card.className = 'tool-card';
+        card.innerHTML = `
+          <div>
+            <div class="card-top">
+              <div class="card-kicker-row">
+                <span class="card-index">${String(idx + 1).padStart(2, '0')}</span>
+                <span>·</span>
+                <span>${WorkspaceHub.escapeHtml(p.cliente)}</span>
+              </div>
+              <select class="status-select ${statusClass}" data-status-id="${p.id}" aria-label="Stato preventivo">
+                ${optionsHtml}
+              </select>
+            </div>
+            <h2>${WorkspaceHub.escapeHtml(p.attivita)}</h2>
+            <p class="quote-meta-line">${p.ore} h × ${WorkspaceHub.formatEuro(p.tariffa)} · Consegna: ${p.scadenza || 'Da definire'}</p>
+            ${p.note ? `<p class="card-desc">${WorkspaceHub.escapeHtml(p.note)}</p>` : '<p class="card-desc">Nessuna nota aggiuntiva.</p>'}
+          </div>
+          <div class="card-footer">
+            <span class="quote-amount">${WorkspaceHub.formatEuro(totale)}</span>
+            <div class="card-actions-row">
+              <button type="button" class="btn btn-mini" data-copy-id="${p.id}">Copia testo</button>
+              <button type="button" class="btn btn-mini btn-ghost" data-del-id="${p.id}">Elimina</button>
+            </div>
+          </div>
+        `;
+        gridEl.appendChild(card);
+      });
+
+      gridEl.querySelectorAll('[data-status-id]').forEach(sel => {
+        sel.addEventListener('change', () => {
+          const id = Number(sel.getAttribute('data-status-id'));
+          const target = preventiviList.find(item => item.id === id);
+          if (target) {
+            target.stato = sel.value;
+            saveAndRender();
+            WorkspaceHub.showToast(`Stato aggiornato: ${sel.value}`);
+          }
+        });
+      });
+
+      gridEl.querySelectorAll('[data-copy-id]').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const id = Number(btn.getAttribute('data-copy-id'));
+          const p = preventiviList.find(item => item.id === id);
+          if (!p) return;
+          const totale = WorkspaceHub.formatEuro((Number(p.ore) || 0) * (Number(p.tariffa) || 0));
+          const summary = `Preventivo — ${p.cliente}\nAttività: ${p.attivita}\nStima: ${p.ore} ore (${WorkspaceHub.formatEuro(p.tariffa)}/h)\nTotale: ${totale}\nConsegna prevista: ${p.scadenza || 'Da concordare'}${p.note ? '\nNote: ' + p.note : ''}`;
+          try {
+            await navigator.clipboard.writeText(summary);
+            WorkspaceHub.showToast('Riepilogo preventivo copiato');
+          } catch (e) {
+            WorkspaceHub.showToast('Copia non disponibile su questo browser');
+          }
+        });
+      });
+
+      gridEl.querySelectorAll('[data-del-id]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const id = Number(btn.getAttribute('data-del-id'));
+          preventiviList = preventiviList.filter(item => item.id !== id);
+          saveAndRender();
+          WorkspaceHub.showToast('Preventivo rimosso');
+        });
+      });
+    }
+
+    document.getElementById('preventivoForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const newItem = {
+        id: Date.now(),
+        cliente: document.getElementById('prevCliente').value.trim(),
+        attivita: document.getElementById('prevAttivita').value.trim(),
+        ore: parseFloat(oreInput.value) || 1,
+        tariffa: parseFloat(tariffaInput.value) || 0,
+        scadenza: scadenzaInput.value || todayIso,
+        stato: document.getElementById('prevStato').value,
+        note: document.getElementById('prevNote').value.trim()
+      };
+      preventiviList.unshift(newItem);
+      e.target.reset();
+      oreInput.value = '8';
+      tariffaInput.value = '55';
+      scadenzaInput.value = plusDays(7);
+      updateLiveTotal();
+      saveAndRender();
+      WorkspaceHub.showToast('Preventivo salvato e pronto per Finanza/Calendario');
+    });
+
+    document.querySelectorAll('#statusFilterBar [data-status]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        activeStatusFilter = btn.getAttribute('data-status');
+        document.querySelectorAll('#statusFilterBar [data-status]').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        renderList();
+      });
+    });
+
+    searchEl.addEventListener('input', renderList);
+
+    document.getElementById('exportPrevJsonBtn').addEventListener('click', () => {
+      WorkspaceHub.downloadJson(preventiviList, 'workspace-preventivi.json');
+      WorkspaceHub.showToast('Preventivi esportati in JSON');
+    });
+
+    document.getElementById('exportPrevCsvBtn').addEventListener('click', () => {
+      const enriched = preventiviList.map(p => ({
+        ...p,
+        totale: ((Number(p.ore) || 0) * (Number(p.tariffa) || 0)).toFixed(2)
+      }));
+      WorkspaceHub.downloadCsv(['cliente', 'attivita', 'ore', 'tariffa', 'totale', 'scadenza', 'stato', 'note'], enriched, 'workspace-preventivi.csv');
+      WorkspaceHub.showToast('Preventivi esportati in CSV');
+    });
+
+    renderKpis();
+    renderList();
+  </script>
+</body>
+</html>

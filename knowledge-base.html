@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Knowledge Base & Guide — Workspace Hub</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./style.css">
+  <style>
+    .kb-content-preview {
+      font-size: 0.875rem;
+      color: var(--color-muted);
+      white-space: pre-wrap;
+      line-height: 1.55;
+      margin-bottom: 14px;
+      max-height: 150px;
+      overflow-y: auto;
+    }
+    .kb-tags-line {
+      font-size: 0.78rem;
+      color: var(--color-secondary);
+      font-weight: 500;
+      margin-bottom: 12px;
+    }
+    .kb-link {
+      display: inline-block;
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--color-secondary);
+      text-decoration: underline;
+      text-underline-offset: 3px;
+      margin-bottom: 10px;
+      word-break: break-all;
+    }
+    .kb-link:hover {
+      color: var(--color-primary);
+    }
+    .kb-actions {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .empty-box {
+      grid-column: 1 / -1;
+      background-color: var(--bg-surface);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-card);
+      padding: 36px 20px;
+      text-align: center;
+      color: var(--color-muted);
+    }
+  </style>
+</head>
+<body>
+  <div class="workspace-wrapper full-width-module">
+    <header class="top-bar">
+      <div class="top-bar-inner">
+        <a href="./index.html" class="btn btn-ghost">← Dashboard</a>
+        <div class="top-actions">
+          <button type="button" class="btn" id="exportKbJsonBtn">Esporta JSON</button>
+          <button type="button" class="btn btn-primary" id="toggleKbFormBtn"><span>+ Nuova Scheda</span></button>
+        </div>
+      </div>
+    </header>
+
+    <main class="main-content">
+      <div class="section-header">
+        <div>
+          <h1>Knowledge Base & Guide</h1>
+          <p>Archivio rapido per manuali operativi, link utili, dispense e snippet da consultare o copiare al volo.</p>
+        </div>
+        <span class="badge" id="kbCounterBadge">0 schede</span>
+      </div>
+
+      <div class="tool-card card-spacer" id="kbFormCard" style="display: none;">
+        <h2>Nuova Scheda di Conoscenza</h2>
+        <form id="kbForm" class="form-grid">
+          <div class="form-group">
+            <label for="kbTitle">Titolo</label>
+            <input type="text" id="kbTitle" class="form-control" required placeholder="Es. Checklist accessibilità WCAG 2.2">
+          </div>
+          <div class="form-group">
+            <label for="kbCategory">Categoria</label>
+            <select id="kbCategory" class="form-control">
+              <option value="Guide">Guide & Procedure</option>
+              <option value="Link">Link & Risorse</option>
+              <option value="Dispense">Dispense</option>
+              <option value="Snippet">Snippet & Comandi</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="kbUrl">Link Esterno (opzionale)</label>
+            <input type="url" id="kbUrl" class="form-control" placeholder="https://...">
+          </div>
+          <div class="form-group">
+            <label for="kbTags">Tag (separati da virgola)</label>
+            <input type="text" id="kbTags" class="form-control" placeholder="es. ux, accessibilità, pdf">
+          </div>
+          <div class="form-group" style="grid-column: 1 / -1;">
+            <label for="kbBody">Contenuto / Appunti</label>
+            <textarea id="kbBody" class="form-control" rows="4" required placeholder="Scrivi passaggi, note operative o snippet..."></textarea>
+          </div>
+          <div class="form-actions-end">
+            <button type="button" class="btn btn-ghost" id="cancelKbFormBtn">Annulla</button>
+            <button type="submit" class="btn btn-primary"><span>Salva in Archivio</span></button>
+          </div>
+        </form>
+      </div>
+
+      <div class="workspace-toolbar">
+        <div class="filter-bar" id="kbFilterBar">
+          <button type="button" class="chip active" data-cat="all">Tutte</button>
+          <button type="button" class="chip" data-cat="pinned">Fissate</button>
+          <button type="button" class="chip" data-cat="Guide">Guide</button>
+          <button type="button" class="chip" data-cat="Link">Link</button>
+          <button type="button" class="chip" data-cat="Dispense">Dispense</button>
+          <button type="button" class="chip" data-cat="Snippet">Snippet</button>
+        </div>
+        <div class="search-box">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke-width="2">
+            <circle cx="11" cy="11" r="8"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          </svg>
+          <input type="search" id="kbSearchInput" placeholder="Cerca titolo, tag o testo...">
+        </div>
+      </div>
+
+      <section class="tools-grid" id="kbGrid"></section>
+    </main>
+  </div>
+
+  <div class="toast-box" id="toastBox" role="status" aria-live="polite">
+    <span class="toast-dot"></span>
+    <span id="toastMessage">Operazione completata</span>
+  </div>
+
+  <script src="./hub-core.js"></script>
+  <script>
+    const STORAGE_KEY_KB = 'ws_module_kb';
+
+    const defaultKbItems = [
+      {
+        id: 701,
+        title: 'Checklist Pubblicazione Micro-Tool',
+        category: 'Guide',
+        url: '',
+        tags: 'hub, ux, controllo',
+        body: '1. Input chiaro in meno di 2 clic\n2. Salvataggio automatico in localStorage\n3. Esportazione JSON/CSV o stampa pulita\n4. Collegamento al backup generale della hub',
+        pinned: true,
+        updatedAt: '2026-12-01'
+      },
+      {
+        id: 702,
+        title: 'ARASAAC — Portale Pittogrammi CAA',
+        category: 'Link',
+        url: 'https://arasaac.org/',
+        tags: 'caa, didattica, open-source',
+        body: 'Archivio aperto di pittogrammi gratuiti con API pubblica per materiali scolastici inclusivi.',
+        pinned: false,
+        updatedAt: '2026-12-02'
+      },
+      {
+        id: 703,
+        title: 'Regole Tipografia Leggibile (DSA / Stampa)',
+        category: 'Dispense',
+        url: '',
+        tags: 'tipografia, dsa, impaginazione',
+        body: 'Corpo minimo 12-14pt, interlinea 1.5-1.8, allineamento a bandiera a sinistra, frasi brevi e un solo concetto per paragrafo.',
+        pinned: false,
+        updatedAt: '2026-12-05'
+      }
+    ];
+
+    let kbItems = WorkspaceHub.loadStorage(STORAGE_KEY_KB, null);
+    if (!Array.isArray(kbItems)) {
+      kbItems = defaultKbItems;
+      WorkspaceHub.saveStorage(STORAGE_KEY_KB, kbItems);
+    }
+
+    let activeCat = 'all';
+    const gridEl = document.getElementById('kbGrid');
+    const searchEl = document.getElementById('kbSearchInput');
+    const formCard = document.getElementById('kbFormCard');
+
+    function isSafeUrl(url) {
+      if (!url) return false;
+      try {
+        const parsed = new URL(url);
+        return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+      } catch (e) {
+        return false;
+      }
+    }
+
+    function saveAndRender() {
+      WorkspaceHub.saveStorage(STORAGE_KEY_KB, kbItems);
+      renderKb();
+    }
+
+    function renderKb() {
+      const q = searchEl.value.toLowerCase().trim();
+      gridEl.innerHTML = '';
+
+      const sorted = [...kbItems].sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)));
+      const filtered = sorted.filter(item => {
+        const matchCat = activeCat === 'all' ||
+          (activeCat === 'pinned' && item.pinned) ||
+          item.category === activeCat;
+        const matchQ = !q ||
+          (item.title || '').toLowerCase().includes(q) ||
+          (item.body || '').toLowerCase().includes(q) ||
+          (item.tags || '').toLowerCase().includes(q);
+        return matchCat && matchQ;
+      });
+
+      document.getElementById('kbCounterBadge').textContent = `${filtered.length} sched${filtered.length === 1 ? 'a' : 'e'}`;
+
+      if (filtered.length === 0) {
+        gridEl.innerHTML = `<div class="empty-box">Nessuna scheda trovata. Usa "+ Nuova Scheda" per archiviare la prima risorsa.</div>`;
+        return;
+      }
+
+      filtered.forEach((item, idx) => {
+        const safeHref = isSafeUrl(item.url) ? item.url : '';
+        const tagsFormatted = (item.tags || '')
+          .split(',')
+          .map(t => t.trim())
+          .filter(Boolean)
+          .map(t => `#${t}`)
+          .join('  ');
+
+        const card = document.createElement('article');
+        card.className = 'tool-card';
+        card.innerHTML = `
+          <div>
+            <div class="card-top">
+              <div class="card-kicker-row">
+                <span class="card-index">${String(idx + 1).padStart(2, '0')}</span>
+                <span>·</span>
+                <span>${WorkspaceHub.escapeHtml(item.category)}</span>
+              </div>
+              <button type="button" class="favorite-star-btn ${item.pinned ? 'active' : ''}" data-pin-id="${item.id}" aria-label="${item.pinned ? 'Rimuovi fissaggio' : 'Fissa in alto'}">${item.pinned ? '★' : '☆'}</button>
+            </div>
+            <h2>${WorkspaceHub.escapeHtml(item.title)}</h2>
+            ${tagsFormatted ? `<div class="kb-tags-line">${WorkspaceHub.escapeHtml(tagsFormatted)}</div>` : ''}
+            ${safeHref ? `<a href="${WorkspaceHub.escapeHtml(safeHref)}" target="_blank" rel="noopener noreferrer" class="kb-link">${WorkspaceHub.escapeHtml(safeHref)}</a>` : ''}
+            <div class="kb-content-preview">${WorkspaceHub.escapeHtml(item.body)}</div>
+          </div>
+          <div class="card-footer">
+            <span class="meta-tag">${WorkspaceHub.escapeHtml(item.updatedAt || '')}</span>
+            <div class="kb-actions">
+              <button type="button" class="btn btn-mini" data-copy-kb="${item.id}">Copia</button>
+              <button type="button" class="btn btn-mini btn-ghost" data-del-kb="${item.id}">Elimina</button>
+            </div>
+          </div>
+        `;
+        gridEl.appendChild(card);
+      });
+
+      gridEl.querySelectorAll('[data-pin-id]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const id = Number(btn.getAttribute('data-pin-id'));
+          const target = kbItems.find(x => x.id === id);
+          if (target) {
+            target.pinned = !target.pinned;
+            saveAndRender();
+            WorkspaceHub.showToast(target.pinned ? 'Scheda fissata in alto' : 'Fissaggio rimosso');
+          }
+        });
+      });
+
+      gridEl.querySelectorAll('[data-copy-kb]').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const id = Number(btn.getAttribute('data-copy-kb'));
+          const item = kbItems.find(x => x.id === id);
+          if (!item) return;
+          const payload = `${item.title}\n${item.url ? item.url + '\n' : ''}\n${item.body}`;
+          try {
+            await navigator.clipboard.writeText(payload);
+            WorkspaceHub.showToast('Contenuto copiato negli appunti');
+          } catch (e) {
+            WorkspaceHub.showToast('Copia non riuscita');
+          }
+        });
+      });
+
+      gridEl.querySelectorAll('[data-del-kb]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const id = Number(btn.getAttribute('data-del-kb'));
+          kbItems = kbItems.filter(x => x.id !== id);
+          saveAndRender();
+          WorkspaceHub.showToast('Scheda eliminata');
+        });
+      });
+    }
+
+    document.getElementById('toggleKbFormBtn').addEventListener('click', () => {
+      const visible = formCard.style.display !== 'none';
+      formCard.style.display = visible ? 'none' : 'block';
+      if (!visible) document.getElementById('kbTitle').focus();
+    });
+
+    document.getElementById('cancelKbFormBtn').addEventListener('click', () => {
+      formCard.style.display = 'none';
+    });
+
+    document.getElementById('kbForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      kbItems.unshift({
+        id: Date.now(),
+        title: document.getElementById('kbTitle').value.trim(),
+        category: document.getElementById('kbCategory').value,
+        url: document.getElementById('kbUrl').value.trim(),
+        tags: document.getElementById('kbTags').value.trim(),
+        body: document.getElementById('kbBody').value.trim(),
+        pinned: false,
+        updatedAt: new Date().toISOString().split('T')[0]
+      });
+      e.target.reset();
+      formCard.style.display = 'none';
+      saveAndRender();
+      WorkspaceHub.showToast('Scheda salvata nella Knowledge Base');
+    });
+
+    document.querySelectorAll('#kbFilterBar [data-cat]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        activeCat = btn.getAttribute('data-cat');
+        document.querySelectorAll('#kbFilterBar [data-cat]').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        renderKb();
+      });
+    });
+
+    searchEl.addEventListener('input', renderKb);
+
+    document.getElementById('exportKbJsonBtn').addEventListener('click', () => {
+      WorkspaceHub.downloadJson(kbItems, 'workspace-knowledge-base.json');
+      WorkspaceHub.showToast('Knowledge Base esportata in JSON');
+    });
+
+    renderKb();
+  </script>
+</body>
+</html>

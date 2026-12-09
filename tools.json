@@ -82,8 +82,8 @@
       "category": "archivi",
       "badge": "Fotografia",
       "desc": "Tracce itinerari, appunti sulla luce, checklist attrezzatura e progetti.",
-      "status": "Archivio 2026",
-      "url": "./template-modulo.html"
+      "status": "Operativo",
+      "url": "./note-viaggio.html"
     },
     {
       "id": 6,
@@ -91,8 +91,8 @@
       "category": "archivi",
       "badge": "Documenti",
       "desc": "Dispense, link utili, manuali rapidi e documentazione tecnica.",
-      "status": "Consultazione",
-      "url": "./template-modulo.html"
+      "status": "Operativo",
+      "url": "./knowledge-base.html"
     },
     {
       "id": 7,

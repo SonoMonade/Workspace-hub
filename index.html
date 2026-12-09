@@ -666,8 +666,8 @@
           category: "archivi",
           badge: "Fotografia",
           desc: "Tracce itinerari, appunti sulla luce, checklist attrezzatura e progetti.",
-          status: "Archivio 2026",
-          url: "./template-modulo.html"
+          status: "Operativo",
+          url: "./note-viaggio.html"
         },
         {
           id: 6,
@@ -675,8 +675,8 @@
           category: "archivi",
           badge: "Documenti",
           desc: "Dispense, link utili, manuali rapidi e documentazione tecnica.",
-          status: "Consultazione",
-          url: "./template-modulo.html"
+          status: "Operativo",
+          url: "./knowledge-base.html"
         },
         {
           id: 7,
@@ -1255,12 +1255,16 @@
         accountAuth: JSON.parse(localStorage.getItem(AUTH_KEY) || 'null'),
         emailjsCfg: JSON.parse(localStorage.getItem(EMAILJS_CFG_KEY) || 'null'),
         dashboard: JSON.parse(localStorage.getItem('ws_dashboard_state') || 'null'),
+        favorites: JSON.parse(localStorage.getItem(FAV_KEY) || 'null'),
         finanza: JSON.parse(localStorage.getItem('ws_module_finanza') || 'null'),
         botanica: JSON.parse(localStorage.getItem('ws_module_botanica') || 'null'),
         tipografia: JSON.parse(localStorage.getItem('ws_module_tipografia') || 'null'),
         preventivi: JSON.parse(localStorage.getItem('ws_module_preventivi') || 'null'),
         prompts: JSON.parse(localStorage.getItem('ws_module_prompts') || 'null'),
-        calendario: JSON.parse(localStorage.getItem('ws_module_calendario') || 'null')
+        calendario: JSON.parse(localStorage.getItem('ws_module_calendario') || 'null'),
+        accessibilita: JSON.parse(localStorage.getItem('ws_module_accessibilita') || 'null'),
+        kb: JSON.parse(localStorage.getItem('ws_module_kb') || 'null'),
+        viaggi: JSON.parse(localStorage.getItem('ws_module_viaggi') || 'null')
       };
     }
 
@@ -1269,12 +1273,16 @@
       if (parsed.accountAuth) localStorage.setItem(AUTH_KEY, JSON.stringify(parsed.accountAuth));
       if (parsed.emailjsCfg) localStorage.setItem(EMAILJS_CFG_KEY, JSON.stringify(parsed.emailjsCfg));
       if (parsed.dashboard) localStorage.setItem('ws_dashboard_state', JSON.stringify(parsed.dashboard));
+      if (parsed.favorites) localStorage.setItem(FAV_KEY, JSON.stringify(parsed.favorites));
       if (parsed.finanza) localStorage.setItem('ws_module_finanza', JSON.stringify(parsed.finanza));
       if (parsed.botanica) localStorage.setItem('ws_module_botanica', JSON.stringify(parsed.botanica));
       if (parsed.tipografia) localStorage.setItem('ws_module_tipografia', JSON.stringify(parsed.tipografia));
       if (parsed.preventivi) localStorage.setItem('ws_module_preventivi', JSON.stringify(parsed.preventivi));
       if (parsed.prompts) localStorage.setItem('ws_module_prompts', JSON.stringify(parsed.prompts));
       if (parsed.calendario) localStorage.setItem('ws_module_calendario', JSON.stringify(parsed.calendario));
+      if (parsed.accessibilita) localStorage.setItem('ws_module_accessibilita', JSON.stringify(parsed.accessibilita));
+      if (parsed.kb) localStorage.setItem('ws_module_kb', JSON.stringify(parsed.kb));
+      if (parsed.viaggi) localStorage.setItem('ws_module_viaggi', JSON.stringify(parsed.viaggi));
       return true;
     }
 

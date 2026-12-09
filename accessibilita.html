@@ -138,6 +138,7 @@
       <div class="top-bar-inner">
         <a href="./index.html" class="btn btn-ghost">← Dashboard</a>
         <div class="top-actions">
+          <button type="button" class="btn" id="saveAccessibleSheetBtn">Salva Scheda</button>
           <button type="button" class="btn" id="copyAccessibleTextBtn">Copia Testo</button>
           <button type="button" class="btn btn-primary" id="printAccessibleBtn"><span>Stampa / PDF A4</span></button>
         </div>
@@ -215,6 +216,18 @@
           <p style="color: var(--color-muted);">Trascina una foto o inserisci del testo per generare il materiale didattico accessibile.</p>
         </div>
       </div>
+
+      <!-- 4. ARCHIVIO LOCALE SCHEDE SALVATE -->
+      <section class="no-print" style="margin-top: 28px;">
+        <div class="section-header" style="margin-bottom: 16px; padding-bottom: 12px;">
+          <div>
+            <h2>Schede Salvate in Locale</h2>
+            <p style="font-size: 0.85rem;">Archivio browser incluso nel backup generale del Workspace Hub.</p>
+          </div>
+          <span class="badge" id="savedSheetsCounter">0 schede</span>
+        </div>
+        <div class="tools-grid" id="savedSheetsGrid"></div>
+      </section>
     </main>
   </div>
 
@@ -314,30 +327,49 @@
         outputContentContainer.appendChild(pFull);
 
       } else if (currentPreset === 'verifica') {
+        const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
         const h = document.createElement('h3');
-        h.textContent = 'Verifica Formativa Ridotta';
+        h.textContent = 'Verifica Formativa Ridotta (Generata dal Testo)';
         h.style.marginBottom = '10px';
         outputContentContainer.appendChild(h);
 
         const p = document.createElement('p');
         p.style.marginBottom = '14px';
-        p.textContent = 'Leggi attentamente e seleziona la risposta corretta:';
+        p.textContent = 'Leggi le frasi chiave estratte dal brano e completa gli esercizi guidati:';
         outputContentContainer.appendChild(p);
 
-        const q1 = document.createElement('div');
-        q1.style.marginBottom = '14px';
-        q1.innerHTML = `<strong>1. Quale diritto fondamentale viene trattato nel testo?</strong><br>
-          <input type="radio" name="q1"> A) Il diritto al lavoro e alle pari opportunità<br>
-          <input type="radio" name="q1"> B) Il diritto alle vacanze scolastiche<br>
-          <input type="radio" name="q1"> C) Nessuna delle precedenti`;
-        outputContentContainer.appendChild(q1);
+        const sentences = text.split(/(?<=[.!?])\s+/).map(s => s.trim()).filter(s => s.length > 18);
+        const keyWords = Array.from(new Set(
+          text.split(/[\s,.;:!?()'"«»]+/).filter(w => w.length >= 6)
+        )).slice(0, 6);
+
+        if (sentences.length > 0) {
+          const s1 = sentences[0];
+          const targetWord = keyWords[0] || s1.split(' ').find(w => w.length > 4) || 'concetto';
+          const masked = s1.replace(new RegExp(targetWord.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i'), '___________');
+
+          const q1 = document.createElement('div');
+          q1.style.marginBottom = '16px';
+          q1.innerHTML = `<strong>1. Completa la frase con la parola mancante:</strong><br><span style="display:inline-block;margin:6px 0;">${esc(masked)}</span><br>
+            <label style="display:block;margin-top:4px;"><input type="radio" name="q1"> A) ${esc(targetWord)}</label>
+            <label style="display:block;"><input type="radio" name="q1"> B) ${esc(keyWords[2] || 'elemento secondario')}</label>
+            <label style="display:block;"><input type="radio" name="q1"> C) Nessuna delle precedenti</label>`;
+          outputContentContainer.appendChild(q1);
+        }
 
         const q2 = document.createElement('div');
         q2.style.marginBottom = '14px';
-        q2.innerHTML = `<strong>2. Qual è il dovere del cittadino verso la società?</strong><br>
-          <input type="checkbox" name="q2"> Svolgere un'attività che concorra al progresso<br>
-          <input type="checkbox" name="q2"> Non partecipare alla vita sociale`;
+        const secondSentence = sentences[1] || sentences[0] || text;
+        q2.innerHTML = `<strong>2. Vero o Falso?</strong><br><span style="display:inline-block;margin:6px 0;">"${esc(secondSentence)}"</span><br>
+          <label style="margin-right:16px;"><input type="radio" name="q2"> Vero</label>
+          <label><input type="radio" name="q2"> Falso</label>`;
         outputContentContainer.appendChild(q2);
+
+        if (keyWords.length > 0) {
+          const q3 = document.createElement('div');
+          q3.innerHTML = `<strong>3. Parole chiave da ricordare:</strong><br><span style="display:inline-block;margin-top:6px;">${esc(keyWords.join(' · '))}</span>`;
+          outputContentContainer.appendChild(q3);
+        }
 
       } else if (currentPreset === 'easy') {
         const h = document.createElement('h3');
@@ -481,10 +513,133 @@
       }
     });
 
-    extractedTextEditor.addEventListener('input', updateOutputView);
-    window.addEventListener('DOMContentLoaded', () => {
-      extractedTextEditor.value = currentSourceText;
+    const STORAGE_KEY_ACC = 'ws_module_accessibilita';
+    let accState = { draftText: currentSourceText, preset: 'dsa', font: 'font-atkinson', savedSheets: [] };
+
+    function loadAccState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY_ACC);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === 'object') {
+            accState = {
+              draftText: typeof parsed.draftText === 'string' && parsed.draftText.trim() ? parsed.draftText : currentSourceText,
+              preset: parsed.preset || 'dsa',
+              font: parsed.font || 'font-atkinson',
+              savedSheets: Array.isArray(parsed.savedSheets) ? parsed.savedSheets : []
+            };
+          }
+        }
+      } catch (e) {}
+    }
+
+    function persistAccState() {
+      accState.draftText = extractedTextEditor.value;
+      accState.preset = currentPreset;
+      accState.font = fontSelect.value;
+      try {
+        localStorage.setItem(STORAGE_KEY_ACC, JSON.stringify(accState));
+      } catch (e) {}
+    }
+
+    function renderSavedSheets() {
+      const grid = document.getElementById('savedSheetsGrid');
+      const counter = document.getElementById('savedSheetsCounter');
+      if (!grid || !counter) return;
+      const list = accState.savedSheets || [];
+      counter.textContent = `${list.length} sched${list.length === 1 ? 'a' : 'e'}`;
+      grid.innerHTML = '';
+      if (list.length === 0) {
+        grid.innerHTML = `<div style="grid-column: 1 / -1; background: var(--bg-surface); border: 1px solid var(--color-border); border-radius: var(--radius-card); padding: 24px; color: var(--color-muted); font-size: 0.875rem;">Nessuna scheda salvata. Clicca "Salva Scheda" in alto per conservare il materiale adattato.</div>`;
+        return;
+      }
+      const presetNames = { dsa: 'DSA Semplificato', easy: 'Easy-to-Read', caa: 'Striscia CAA', verifica: 'Verifica Ridotta' };
+      list.forEach((sheet, idx) => {
+        const card = document.createElement('article');
+        card.className = 'tool-card';
+        const snippet = (sheet.text || '').slice(0, 120) + ((sheet.text || '').length > 120 ? '…' : '');
+        card.innerHTML = `
+          <div>
+            <div class="card-top">
+              <div class="card-kicker-row">
+                <span class="card-index">${String(idx + 1).padStart(2, '0')}</span>
+                <span>·</span>
+                <span>${presetNames[sheet.preset] || 'DSA'}</span>
+              </div>
+              <span class="meta-tag">${sheet.savedAt || ''}</span>
+            </div>
+            <h2></h2>
+            <p class="card-desc"></p>
+          </div>
+          <div class="card-footer">
+            <button type="button" class="btn btn-mini" data-load-sheet="${sheet.id}">Riapri</button>
+            <button type="button" class="btn btn-mini btn-ghost" data-del-sheet="${sheet.id}">Elimina</button>
+          </div>
+        `;
+        card.querySelector('h2').textContent = sheet.title || 'Scheda didattica';
+        card.querySelector('.card-desc').textContent = snippet;
+        grid.appendChild(card);
+      });
+
+      grid.querySelectorAll('[data-load-sheet]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const id = Number(btn.getAttribute('data-load-sheet'));
+          const found = accState.savedSheets.find(s => s.id === id);
+          if (!found) return;
+          extractedTextEditor.value = found.text || '';
+          previewContainer.style.display = 'block';
+          currentPreset = found.preset || 'dsa';
+          document.querySelectorAll('[data-preset]').forEach(b => b.classList.toggle('active', b.getAttribute('data-preset') === currentPreset));
+          const labels = { dsa: 'DSA Semplificato', easy: 'Easy-to-Read', caa: 'Striscia CAA', verifica: 'Verifica Ridotta' };
+          outputFormatBadge.textContent = labels[currentPreset] || 'DSA Semplificato';
+          updateOutputView();
+          persistAccState();
+          showToast('Scheda riaperta nell’editor');
+        });
+      });
+
+      grid.querySelectorAll('[data-del-sheet]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const id = Number(btn.getAttribute('data-del-sheet'));
+          accState.savedSheets = accState.savedSheets.filter(s => s.id !== id);
+          persistAccState();
+          renderSavedSheets();
+          showToast('Scheda rimossa dall’archivio');
+        });
+      });
+    }
+
+    document.getElementById('saveAccessibleSheetBtn').addEventListener('click', () => {
+      const text = extractedTextEditor.value.trim() || currentSourceText;
+      const firstWords = text.split(/\s+/).slice(0, 6).join(' ');
+      accState.savedSheets.unshift({
+        id: Date.now(),
+        title: firstWords + (text.split(/\s+/).length > 6 ? '…' : ''),
+        text,
+        preset: currentPreset,
+        savedAt: new Date().toISOString().split('T')[0]
+      });
+      persistAccState();
+      renderSavedSheets();
+      showToast('Scheda salvata in locale');
+    });
+
+    extractedTextEditor.addEventListener('input', () => {
       updateOutputView();
+      persistAccState();
+    });
+
+    window.addEventListener('DOMContentLoaded', () => {
+      loadAccState();
+      currentPreset = accState.preset;
+      fontSelect.value = accState.font;
+      document.body.className = accState.font;
+      extractedTextEditor.value = accState.draftText;
+      document.querySelectorAll('[data-preset]').forEach(b => b.classList.toggle('active', b.getAttribute('data-preset') === currentPreset));
+      const labels = { dsa: 'DSA Semplificato', easy: 'Easy-to-Read', caa: 'Striscia CAA', verifica: 'Verifica Ridotta' };
+      outputFormatBadge.textContent = labels[currentPreset] || 'DSA Semplificato';
+      updateOutputView();
+      renderSavedSheets();
     });
   </script>
 </body>

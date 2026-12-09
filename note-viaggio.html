@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Note di Viaggio & Fotografia — Workspace Hub</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./style.css">
+  <style>
+    .trip-meta-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin: 10px 0 14px 0;
+    }
+    .trip-meta-cell {
+      background-color: var(--bg-canvas);
+      border: 1px solid var(--color-border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 0.8rem;
+    }
+    .trip-meta-label {
+      display: block;
+      font-size: 0.72rem;
+      color: var(--color-muted);
+      margin-bottom: 2px;
+    }
+    .trip-meta-value {
+      font-weight: 600;
+      color: var(--color-ink);
+    }
+    .checklist-block {
+      margin-top: 8px;
+      margin-bottom: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .checklist-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.84rem;
+      color: var(--color-ink);
+      cursor: pointer;
+    }
+    .checklist-row input[type="checkbox"] {
+      width: 16px;
+      height: 16px;
+      accent-color: var(--color-secondary);
+      cursor: pointer;
+    }
+    .checklist-row.is-checked span {
+      text-decoration: line-through;
+      color: var(--color-muted);
+    }
+    .inline-add-check {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 14px;
+    }
+    .inline-add-check input {
+      min-height: 34px;
+      padding: 5px 10px;
+      font-size: 0.82rem;
+    }
+    .empty-box {
+      grid-column: 1 / -1;
+      background-color: var(--bg-surface);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-card);
+      padding: 36px 20px;
+      text-align: center;
+      color: var(--color-muted);
+    }
+  </style>
+</head>
+<body>
+  <div class="workspace-wrapper full-width-module">
+    <header class="top-bar">
+      <div class="top-bar-inner">
+        <a href="./index.html" class="btn btn-ghost">← Dashboard</a>
+        <div class="top-actions">
+          <button type="button" class="btn" id="exportTripsJsonBtn">Esporta JSON</button>
+          <button type="button" class="btn btn-primary" id="toggleTripFormBtn"><span>+ Nuovo Progetto</span></button>
+        </div>
+      </div>
+    </header>
+
+    <main class="main-content">
+      <div class="section-header">
+        <div>
+          <h1>Note di Viaggio & Fotografia</h1>
+          <p>Taccuino operativo per itinerari, appunti sulla luce, ottiche e checklist attrezzatura pronta prima di partire.</p>
+        </div>
+        <span class="badge" id="tripsCounterBadge">0 taccuini</span>
+      </div>
+
+      <div class="tool-card card-spacer" id="tripFormCard" style="display: none;">
+        <h2>Nuovo Taccuino / Uscita Fotografica</h2>
+        <form id="tripForm" class="form-grid">
+          <div class="form-group">
+            <label for="tripTitle">Titolo / Destinazione</label>
+            <input type="text" id="tripTitle" class="form-control" required placeholder="Es. Val d'Orcia — Alba autunnale">
+          </div>
+          <div class="form-group">
+            <label for="tripDate">Periodo / Data</label>
+            <input type="date" id="tripDate" class="form-control" required>
+          </div>
+          <div class="form-group">
+            <label for="tripLight">Appunti sulla Luce</label>
+            <input type="text" id="tripLight" class="form-control" placeholder="Es. Golden hour 06:40, nebbia bassa">
+          </div>
+          <div class="form-group">
+            <label for="tripGear">Corpo & Ottiche</label>
+            <input type="text" id="tripGear" class="form-control" placeholder="Es. 35mm f/1.8 + 85mm + treppiede">
+          </div>
+          <div class="form-group" style="grid-column: 1 / -1;">
+            <label for="tripNotes">Itinerario & Spot</label>
+            <textarea id="tripNotes" class="form-control" rows="3" placeholder="Punti panoramici, orari migliori, note logistiche..."></textarea>
+          </div>
+          <div class="form-group" style="grid-column: 1 / -1;">
+            <label for="tripChecklistInit">Checklist iniziale (una voce per riga)</label>
+            <textarea id="tripChecklistInit" class="form-control" rows="3" placeholder="Batterie cariche&#10;Schede SD formattate&#10;Filtro ND"></textarea>
+          </div>
+          <div class="form-actions-end">
+            <button type="button" class="btn btn-ghost" id="cancelTripFormBtn">Annulla</button>
+            <button type="submit" class="btn btn-primary"><span>Salva Taccuino</span></button>
+          </div>
+        </form>
+      </div>
+
+      <section class="tools-grid" id="tripsGrid"></section>
+    </main>
+  </div>
+
+  <div class="toast-box" id="toastBox" role="status" aria-live="polite">
+    <span class="toast-dot"></span>
+    <span id="toastMessage">Operazione completata</span>
+  </div>
+
+  <script src="./hub-core.js"></script>
+  <script>
+    const STORAGE_KEY_VIAGGI = 'ws_module_viaggi';
+
+    const defaultTrips = [
+      {
+        id: 801,
+        title: 'Costa Ligure — Reportage Architettura',
+        date: '2026-04-18',
+        light: 'Luce radente 07:15 · Tramonto sul mare 19:45',
+        gear: '35mm f/2 + filtro polarizzatore',
+        notes: 'Partire dai caruggi prima delle 8 per ombre nette sulle facciate colorate. Chiudere al porto al crepuscolo.',
+        checklist: [
+          { text: 'Due batterie cariche', done: true },
+          { text: 'Scheda SD di riserva', done: true },
+          { text: 'Panno pulizia lenti', done: false }
+        ]
+      }
+    ];
+
+    let trips = WorkspaceHub.loadStorage(STORAGE_KEY_VIAGGI, null);
+    if (!Array.isArray(trips)) {
+      trips = defaultTrips;
+      WorkspaceHub.saveStorage(STORAGE_KEY_VIAGGI, trips);
+    }
+
+    const gridEl = document.getElementById('tripsGrid');
+    const formCard = document.getElementById('tripFormCard');
+    document.getElementById('tripDate').value = new Date().toISOString().split('T')[0];
+
+    function saveAndRender() {
+      WorkspaceHub.saveStorage(STORAGE_KEY_VIAGGI, trips);
+      renderTrips();
+    }
+
+    function renderTrips() {
+      gridEl.innerHTML = '';
+      document.getElementById('tripsCounterBadge').textContent = `${trips.length} taccuin${trips.length === 1 ? 'o' : 'i'}`;
+
+      if (trips.length === 0) {
+        gridEl.innerHTML = `<div class="empty-box">Nessun taccuino salvato. Crea il tuo primo progetto di viaggio o uscita fotografica.</div>`;
+        return;
+      }
+
+      trips.forEach((trip, idx) => {
+        const list = Array.isArray(trip.checklist) ? trip.checklist : [];
+        const doneCount = list.filter(c => c.done).length;
+
+        const checklistHtml = list.map((c, cIdx) => `
+          <label class="checklist-row ${c.done ? 'is-checked' : ''}">
+            <input type="checkbox" ${c.done ? 'checked' : ''} data-trip-id="${trip.id}" data-check-idx="${cIdx}">
+            <span>${WorkspaceHub.escapeHtml(c.text)}</span>
+          </label>
+        `).join('');
+
+        const card = document.createElement('article');
+        card.className = 'tool-card';
+        card.innerHTML = `
+          <div>
+            <div class="card-top">
+              <div class="card-kicker-row">
+                <span class="card-index">${String(idx + 1).padStart(2, '0')}</span>
+                <span>·</span>
+                <span>${WorkspaceHub.escapeHtml(trip.date || 'Senza data')}</span>
+              </div>
+              <span class="meta-tag">${doneCount}/${list.length} pronti</span>
+            </div>
+            <h2>${WorkspaceHub.escapeHtml(trip.title)}</h2>
+            <div class="trip-meta-grid">
+              <div class="trip-meta-cell">
+                <span class="trip-meta-label">Luce</span>
+                <span class="trip-meta-value">${WorkspaceHub.escapeHtml(trip.light || 'Da annotare')}</span>
+              </div>
+              <div class="trip-meta-cell">
+                <span class="trip-meta-label">Attrezzatura</span>
+                <span class="trip-meta-value">${WorkspaceHub.escapeHtml(trip.gear || 'Essenziale')}</span>
+              </div>
+            </div>
+            ${trip.notes ? `<p class="card-desc">${WorkspaceHub.escapeHtml(trip.notes)}</p>` : ''}
+            <div class="checklist-block">${checklistHtml}</div>
+            <form class="inline-add-check" data-add-check-form="${trip.id}">
+              <input type="text" class="form-control" placeholder="Aggiungi voce checklist..." required>
+              <button type="submit" class="btn btn-mini">+</button>
+            </form>
+          </div>
+          <div class="card-footer">
+            <span class="meta-tag">Archivio fotografico</span>
+            <button type="button" class="btn btn-mini btn-ghost" data-del-trip="${trip.id}">Elimina</button>
+          </div>
+        `;
+        gridEl.appendChild(card);
+      });
+
+      gridEl.querySelectorAll('input[data-trip-id]').forEach(cb => {
+        cb.addEventListener('change', () => {
+          const tripId = Number(cb.getAttribute('data-trip-id'));
+          const cIdx = Number(cb.getAttribute('data-check-idx'));
+          const t = trips.find(x => x.id === tripId);
+          if (t && t.checklist && t.checklist[cIdx]) {
+            t.checklist[cIdx].done = cb.checked;
+            saveAndRender();
+          }
+        });
+      });
+
+      gridEl.querySelectorAll('[data-add-check-form]').forEach(form => {
+        form.addEventListener('submit', (e) => {
+          e.preventDefault();
+          const tripId = Number(form.getAttribute('data-add-check-form'));
+          const input = form.querySelector('input');
+          const val = input.value.trim();
+          const t = trips.find(x => x.id === tripId);
+          if (t && val) {
+            if (!Array.isArray(t.checklist)) t.checklist = [];
+            t.checklist.push({ text: val, done: false });
+            saveAndRender();
+            WorkspaceHub.showToast('Voce aggiunta alla checklist');
+          }
+        });
+      });
+
+      gridEl.querySelectorAll('[data-del-trip]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const tripId = Number(btn.getAttribute('data-del-trip'));
+          trips = trips.filter(x => x.id !== tripId);
+          saveAndRender();
+          WorkspaceHub.showToast('Taccuino eliminato');
+        });
+      });
+    }
+
+    document.getElementById('toggleTripFormBtn').addEventListener('click', () => {
+      const visible = formCard.style.display !== 'none';
+      formCard.style.display = visible ? 'none' : 'block';
+      if (!visible) document.getElementById('tripTitle').focus();
+    });
+
+    document.getElementById('cancelTripFormBtn').addEventListener('click', () => {
+      formCard.style.display = 'none';
+    });
+
+    document.getElementById('tripForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const rawLines = document.getElementById('tripChecklistInit').value
+        .split('\n')
+        .map(s => s.trim())
+        .filter(Boolean);
+      const checklist = rawLines.length > 0
+        ? rawLines.map(text => ({ text, done: false }))
+        : [{ text: 'Batterie cariche', done: false }, { text: 'Schede SD pronte', done: false }];
+
+      trips.unshift({
+        id: Date.now(),
+        title: document.getElementById('tripTitle').value.trim(),
+        date: document.getElementById('tripDate').value,
+        light: document.getElementById('tripLight').value.trim(),
+        gear: document.getElementById('tripGear').value.trim(),
+        notes: document.getElementById('tripNotes').value.trim(),
+        checklist
+      });
+      e.target.reset();
+      document.getElementById('tripDate').value = new Date().toISOString().split('T')[0];
+      formCard.style.display = 'none';
+      saveAndRender();
+      WorkspaceHub.showToast('Taccuino salvato');
+    });
+
+    document.getElementById('exportTripsJsonBtn').addEventListener('click', () => {
+      WorkspaceHub.downloadJson(trips, 'workspace-viaggi-fotografia.json');
+      WorkspaceHub.showToast('Archivio viaggi esportato in JSON');
+    });
+
+    renderTrips();
+  </script>
+</body>
+</html>

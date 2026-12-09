@@ -184,10 +184,48 @@
       width: 4px;
       height: 4px;
       border-radius: 50%;
+      background-color: var(--color-secondary);
+    }
+    .mini-dot.is-primary {
       background-color: var(--color-primary);
     }
     .mini-day-cell.is-selected .mini-dot {
       background-color: #FFFFFF;
+    }
+    .cal-type-symbol {
+      width: 28px;
+      height: 28px;
+      border-radius: 7px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      background-color: var(--bg-subtle);
+      color: #3F3F46;
+      margin-top: 1px;
+    }
+    .cal-type-symbol.is-primary {
+      background-color: var(--color-primary-soft);
+      color: var(--color-primary);
+    }
+    .cal-type-symbol.is-secondary {
+      background-color: var(--color-secondary-soft);
+      color: var(--color-secondary);
+    }
+    .cal-legend-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 12px;
+      margin-top: 12px;
+      padding-top: 10px;
+      border-top: 1px solid var(--color-border);
+      font-size: 0.72rem;
+      color: var(--color-muted);
+    }
+    .cal-legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
     }
 
     .agenda-item {
@@ -333,6 +371,7 @@
       <div class="top-bar-inner">
         <a href="./index.html" class="btn btn-ghost">← Dashboard</a>
         <div class="top-actions">
+          <a href="./finanza.html" class="btn btn-ghost" title="Apri Finanza Personale & Spese">Finanza</a>
           <button type="button" class="btn" id="requestNotifBtn">Notifiche</button>
           <button type="button" class="btn" id="syncHubBtn">Sincronizza</button>
           <button type="button" class="btn" id="openEmailModalBtn">Invia Email</button>
@@ -405,6 +444,11 @@
             <span class="meta-tag" id="selectedDayBanner">Giorno selezionato</span>
             <button type="button" class="btn btn-mini" id="todayDateBtn">Vai a Oggi</button>
           </div>
+
+          <div class="cal-legend-row" aria-label="Legenda simboli">
+            <span class="cal-legend-item"><span class="mini-dot is-primary"></span> Scadenze / Finanza</span>
+            <span class="cal-legend-item"><span class="mini-dot"></span> Impegni & Task</span>
+          </div>
         </aside>
 
         <!-- Colonna Destra: Lista Task e Impegni -->
@@ -426,8 +470,8 @@
           <input type="hidden" id="editItemId">
 
           <div class="type-toggle-group">
-            <button type="button" class="chip active" id="typeBtnTask" data-item-type="task">✓ Task / Azione</button>
-            <button type="button" class="chip" id="typeBtnEvent" data-item-type="event">🕒 Appuntamento</button>
+            <button type="button" class="chip active" id="typeBtnTask" data-item-type="task">Task / Azione</button>
+            <button type="button" class="chip" id="typeBtnEvent" data-item-type="event">Appuntamento</button>
           </div>
           <input type="hidden" id="itemTypeInput" value="task">
 
@@ -501,7 +545,7 @@
     <div class="side-sheet">
       <div>
         <div class="sheet-header">
-          <h2 id="emailDrawerTitle">✉️ Invia Agenda via Email</h2>
+          <h2 id="emailDrawerTitle">Invia Agenda via Email</h2>
           <button type="button" class="btn" id="closeEmailDrawerBtn">Chiudi</button>
         </div>
 
@@ -526,7 +570,7 @@
             <textarea id="emailPreviewText" class="form-control" rows="8" readonly></textarea>
           </div>
 
-          <button type="submit" class="btn btn-primary" style="width: 100%;"><span>✉️ Spedisci Email Ora</span></button>
+          <button type="submit" class="btn btn-primary" style="width: 100%;"><span>Spedisci Email Ora</span></button>
         </form>
       </div>
 
@@ -620,6 +664,68 @@
       return d.toLocaleDateString('it-IT', { weekday: 'short', day: 'numeric', month: 'short' });
     }
 
+    const CAL_SYMBOLS = {
+      bolletta: {
+        tone: 'is-primary',
+        label: 'Bolletta / Utenza',
+        svg: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>'
+      },
+      uscita: {
+        tone: 'is-primary',
+        label: 'Uscita Finanziaria',
+        svg: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="7" y1="17" x2="17" y2="7"/><polyline points="7 7 17 7 17 17"/></svg>'
+      },
+      entrata: {
+        tone: 'is-secondary',
+        label: 'Entrata Finanziaria',
+        svg: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="17" y1="7" x2="7" y2="17"/><polyline points="17 17 7 17 7 7"/></svg>'
+      },
+      condivisa: {
+        tone: 'is-secondary',
+        label: 'Spesa Condivisa',
+        svg: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>'
+      },
+      botanica: {
+        tone: 'is-secondary',
+        label: 'Botanica',
+        svg: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg>'
+      },
+      lavoro: {
+        tone: 'is-secondary',
+        label: 'Lavoro & Progetti',
+        svg: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg>'
+      },
+      didattica: {
+        tone: 'is-secondary',
+        label: 'Didattica & Corsi',
+        svg: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>'
+      },
+      event: {
+        tone: 'is-secondary',
+        label: 'Appuntamento',
+        svg: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>'
+      },
+      task: {
+        tone: '',
+        label: 'Task / Azione',
+        svg: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>'
+      }
+    };
+
+    function resolveItemSymbol(item) {
+      if (item.finType && CAL_SYMBOLS[item.finType]) return CAL_SYMBOLS[item.finType];
+      if (item.sourceModule === 'finanza' || (item.extRef && item.extRef.startsWith('fin_bol_'))) return CAL_SYMBOLS.bolletta;
+      if (item.sourceModule === 'botanica' || item.context === 'Botanica') return CAL_SYMBOLS.botanica;
+      if (item.sourceModule === 'preventivi' || item.context === 'Lavoro & Progetti') return CAL_SYMBOLS.lavoro;
+      if (item.context === 'Didattica & Corsi') return CAL_SYMBOLS.didattica;
+      if (item.type === 'event') return CAL_SYMBOLS.event;
+      return CAL_SYMBOLS.task;
+    }
+
+    function cleanDisplayTitle(str) {
+      return String(str || '').replace(/^[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]\s*/u, '');
+    }
+
     // --- SINCRONIZZAZIONE ATTIVA CON FINANZA, BOTANICA E PREVENTIVI ---
     function syncWithWorkspaceModules(silent = false) {
       let importedCount = 0;
@@ -630,28 +736,38 @@
           const finData = JSON.parse(finRaw);
           if (Array.isArray(finData.bollette)) {
             finData.bollette.forEach(b => {
+              if (b.syncCalendar === false) return;
               const extId = `fin_bol_${b.id}`;
               const existing = calendarItems.find(it => it.extRef === extId);
+              const noteParts = [`Frequenza: ${b.frequenza} · Quota tua: ${b.quotaTuaPerc}%`];
+              if (b.note) noteParts.push(b.note);
+              const cleanTitle = `Bolletta ${b.fornitore} (€ ${Number(b.importo).toFixed(2)})`;
               if (!b.pagata && !existing) {
                 calendarItems.push({
                   id: Date.now() + importedCount,
                   extRef: extId,
                   sourceModule: 'finanza',
                   sourceId: b.id,
+                  finType: 'bolletta',
                   type: 'task',
-                  title: `💶 Bolletta ${b.fornitore} (€ ${Number(b.importo).toFixed(2)})`,
+                  title: cleanTitle,
                   date: b.scadenza || todayIso,
                   startTime: '',
                   endTime: '',
                   context: 'Casa & Utenze',
                   recurrence: 'none',
-                  notes: `Frequenza: ${b.frequenza} • Quota tua: ${b.quotaTuaPerc}%`,
+                  notes: noteParts.join(' — '),
                   priority: true,
                   done: false
                 });
                 importedCount++;
-              } else if (b.pagata && existing) {
-                existing.done = true;
+              } else if (existing) {
+                existing.finType = 'bolletta';
+                existing.title = cleanTitle;
+                existing.date = b.scadenza || existing.date;
+                existing.notes = noteParts.join(' — ');
+                existing.done = !!b.pagata;
+                existing.priority = !b.pagata;
               }
             });
           }
@@ -678,13 +794,13 @@
                   sourceModule: 'botanica',
                   customDaysCycle: daysCycle,
                   type: 'task',
-                  title: `💧 Annaffiare ${plant.nomeComune} [${plant.codice || 'BOT'}]`,
+                  title: `Annaffiare ${plant.nomeComune} [${plant.codice || 'BOT'}]`,
                   date: todayIso,
                   startTime: '',
                   endTime: '',
                   context: 'Botanica',
                   recurrence: 'custom_days',
-                  notes: `Irrigazione: ${plant.acqua} • Luce: ${plant.luce}`,
+                  notes: `Irrigazione: ${plant.acqua} · Luce: ${plant.luce}`,
                   priority: false,
                   done: false
                 });
@@ -710,14 +826,46 @@
                   extRef: extId,
                   sourceModule: 'preventivi',
                   type: 'task',
-                  title: `📋 Consegna: ${p.cliente} — ${p.attivita}`,
+                  title: `Consegna: ${p.cliente} — ${p.attivita}`,
                   date: p.scadenza || todayIso,
                   startTime: '',
                   endTime: '',
                   context: 'Lavoro & Progetti',
                   recurrence: 'none',
-                  notes: `Stato: ${p.stato} • Ore: ${p.ore}h`,
+                  notes: `Stato: ${p.stato} · Ore: ${p.ore}h`,
                   priority: true,
+                  done: false
+                });
+                importedCount++;
+              }
+            });
+          }
+        }
+      } catch (e) {}
+
+      try {
+        const accRaw = localStorage.getItem('ws_user_account_v1');
+        if (accRaw) {
+          const acc = JSON.parse(accRaw);
+          if (acc && Array.isArray(acc.subscriptions)) {
+            acc.subscriptions.forEach(sub => {
+              if (!sub || !sub.title) return;
+              const extId = `sub_due_${sub.id || sub.title}`;
+              const existing = calendarItems.find(it => it.extRef === extId);
+              if (!existing) {
+                calendarItems.push({
+                  id: Date.now() + 300 + importedCount,
+                  extRef: extId,
+                  sourceModule: 'profilo',
+                  type: 'task',
+                  title: `Rinnovo iscrizione: ${sub.title}`,
+                  date: sub.date || todayIso,
+                  startTime: '',
+                  endTime: '',
+                  context: 'Personale & Salute',
+                  recurrence: 'none',
+                  notes: sub.cost ? `Costo / Note: ${sub.cost}` : 'Da Sezione Utente',
+                  priority: false,
                   done: false
                 });
                 importedCount++;
@@ -730,8 +878,8 @@
       saveCalendarItems();
       if (!silent) {
         showToast(importedCount > 0
-          ? `Sincronizzati ${importedCount} nuovi impegni dal Workspace!`
-          : 'Tutto già sincronizzato con Finanza, Botanica e Preventivi');
+          ? `Sincronizzati ${importedCount} nuovi impegni dal Workspace`
+          : 'Tutto già sincronizzato con Finanza, Botanica, Preventivi e Profilo');
       }
     }
 
@@ -741,20 +889,24 @@
       if (!item) return;
       item.done = !item.done;
 
-      if (item.done) {
-        if (item.sourceModule === 'finanza' && item.sourceId) {
-          try {
-            const finRaw = localStorage.getItem('ws_module_finanza');
-            if (finRaw) {
-              const finData = JSON.parse(finRaw);
+      if (item.sourceModule === 'finanza' && item.sourceId) {
+        try {
+          const finRaw = localStorage.getItem('ws_module_finanza');
+          if (finRaw) {
+            const finData = JSON.parse(finRaw);
+            if (item.extRef && item.extRef.startsWith('fin_sp_')) {
+              const sp = (finData.speseCondivise || []).find(x => x.id === item.sourceId);
+              if (sp) sp.saldata = !!item.done;
+            } else {
               const b = (finData.bollette || []).find(x => x.id === item.sourceId);
-              if (b && !b.pagata) {
-                b.pagata = true;
-                localStorage.setItem('ws_module_finanza', JSON.stringify(finData));
-              }
+              if (b) b.pagata = !!item.done;
             }
-          } catch (e) {}
-        }
+            localStorage.setItem('ws_module_finanza', JSON.stringify(finData));
+          }
+        } catch (e) {}
+      }
+
+      if (item.done) {
 
         if (item.recurrence && item.recurrence !== 'none') {
           let nextDate = todayIso;
@@ -829,10 +981,12 @@
       });
 
       const firstDay = new Date(year, month, 1);
+      const daysInMonth = new Date(year, month + 1, 0).getDate();
       const startOffset = (firstDay.getDay() + 6) % 7;
+      const totalCells = (startOffset + daysInMonth) > 35 ? 42 : 35;
       const gridStart = new Date(year, month, 1 - startOffset);
 
-      for (let i = 0; i < 35; i++) {
+      for (let i = 0; i < totalCells; i++) {
         const cellDate = new Date(gridStart);
         cellDate.setDate(gridStart.getDate() + i);
         const cellIso = toIsoDate(cellDate);
@@ -848,9 +1002,10 @@
 
         const dots = document.createElement('div');
         dots.className = 'mini-dots';
-        cellItems.slice(0, 3).forEach(() => {
+        cellItems.slice(0, 3).forEach(ci => {
           const dot = document.createElement('span');
-          dot.className = 'mini-dot';
+          const isFinOrPrio = ci.sourceModule === 'finanza' || ci.priority;
+          dot.className = `mini-dot ${isFinOrPrio ? 'is-primary' : ''}`;
           dots.appendChild(dot);
         });
         cellBtn.appendChild(dots);
@@ -868,7 +1023,7 @@
       }
     }
 
-    // --- RENDERING CARD CON DATA SOTTO L'ORARIO ---
+    // --- RENDERING CARD CON SIMBOLO TIPOLOGIA CONTENUTO ---
     function createAgendaCardElement(item) {
       const row = document.createElement('article');
       row.className = `agenda-item ${item.priority && !item.done ? 'is-priority' : ''} ${item.done ? 'is-done' : ''}`;
@@ -903,37 +1058,55 @@
         left.appendChild(stack);
       }
 
+      const sym = resolveItemSymbol(item);
+      const symBox = document.createElement('span');
+      symBox.className = `cal-type-symbol ${sym.tone}`;
+      symBox.title = sym.label;
+      symBox.setAttribute('aria-hidden', 'true');
+      symBox.innerHTML = sym.svg;
+      left.appendChild(symBox);
+
       const info = document.createElement('div');
       info.style.minWidth = '0';
       info.style.flex = '1';
 
       const titleEl = document.createElement('div');
       titleEl.className = 'agenda-title';
-      titleEl.textContent = item.title;
+      titleEl.textContent = cleanDisplayTitle(item.title);
       info.appendChild(titleEl);
 
       const meta = document.createElement('div');
       meta.className = 'agenda-meta';
-      const badge = document.createElement('span');
-      badge.className = 'badge';
-      badge.textContent = item.context;
-      meta.appendChild(badge);
+      const ctxSpan = document.createElement('span');
+      ctxSpan.style.fontWeight = '600';
+      ctxSpan.style.color = 'var(--color-secondary)';
+      ctxSpan.textContent = item.context;
+      meta.appendChild(ctxSpan);
 
       if (item.type === 'task' && item.date) {
+        const sep = document.createElement('span');
+        sep.textContent = '·';
+        meta.appendChild(sep);
         const dateSpan = document.createElement('span');
-        dateSpan.style.fontWeight = '700';
-        dateSpan.style.color = 'var(--color-secondary)';
+        dateSpan.style.fontWeight = '600';
+        dateSpan.style.color = 'var(--color-ink)';
         dateSpan.textContent = formatReadableDate(item.date);
         meta.appendChild(dateSpan);
       }
       if (item.recurrence && item.recurrence !== 'none') {
+        const sep = document.createElement('span');
+        sep.textContent = '·';
+        meta.appendChild(sep);
         const recSpan = document.createElement('span');
-        recSpan.textContent = '↻ Ricorrente';
+        recSpan.textContent = 'Ricorrente';
         meta.appendChild(recSpan);
       }
       if (item.notes) {
+        const sep = document.createElement('span');
+        sep.textContent = '·';
+        meta.appendChild(sep);
         const noteSpan = document.createElement('span');
-        noteSpan.textContent = `• ${item.notes}`;
+        noteSpan.textContent = item.notes;
         meta.appendChild(noteSpan);
       }
       info.appendChild(meta);
@@ -941,6 +1114,14 @@
 
       const actions = document.createElement('div');
       actions.className = 'agenda-actions';
+
+      if (item.sourceModule === 'finanza') {
+        const finLink = document.createElement('a');
+        finLink.href = './finanza.html';
+        finLink.className = 'btn btn-mini btn-ghost';
+        finLink.textContent = 'Finanza';
+        actions.appendChild(finLink);
+      }
 
       if (!item.done) {
         const postBtn = document.createElement('button');
@@ -1374,17 +1555,18 @@
       }
 
       if (Notification.permission === 'granted') {
-        notifBtn.textContent = '🔔 Notifiche Attive';
-        notifBtn.style.backgroundColor = 'var(--color-accent)';
+        notifBtn.textContent = 'Notifiche Attive';
+        notifBtn.style.backgroundColor = 'var(--color-secondary-soft)';
+        notifBtn.style.color = 'var(--color-secondary)';
         checkAndSendSystemNotifications();
       } else if (Notification.permission === 'denied') {
-        notifBtn.textContent = '🔕 Notifiche Negate';
+        notifBtn.textContent = 'Notifiche Negate';
         notifBtn.style.opacity = '0.6';
       }
 
       notifBtn.addEventListener('click', async () => {
         if (Notification.permission === 'granted') {
-          showToast('Le notifiche di sistema sono già attive!');
+          showToast('Le notifiche di sistema sono già attive');
           try {
             new Notification('Workspace Hub', { body: 'Le notifiche per le scadenze del calendario sono attive.' });
           } catch (e) {}
@@ -1392,15 +1574,16 @@
         }
         const perm = await Notification.requestPermission();
         if (perm === 'granted') {
-          notifBtn.textContent = '🔔 Notifiche Attive';
-          notifBtn.style.backgroundColor = 'var(--color-accent)';
-          showToast('Notifiche attivate con successo!');
+          notifBtn.textContent = 'Notifiche Attive';
+          notifBtn.style.backgroundColor = 'var(--color-secondary-soft)';
+          notifBtn.style.color = 'var(--color-secondary)';
+          showToast('Notifiche attivate con successo');
           try {
             new Notification('Workspace Hub', { body: 'Il calendario ti avviserà delle scadenze in scadenza oggi.' });
           } catch (e) {}
           checkAndSendSystemNotifications();
         } else {
-          notifBtn.textContent = '🔕 Notifiche Negate';
+          notifBtn.textContent = 'Notifiche Negate';
           showToast('Permesso notifiche negato dal browser.');
         }
       });
