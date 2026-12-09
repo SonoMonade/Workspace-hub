@@ -18,8 +18,8 @@
       flex-direction: column;
       gap: 4px;
     }
-    .kpi-card.highlight-primary { border-color: var(--color-border-hover); }
-    .kpi-card.highlight-secondary { border-color: var(--color-border-hover); }
+    .kpi-card.highlight-primary { border-color: rgba(176, 74, 51, 0.35); }
+    .kpi-card.highlight-secondary { border-color: rgba(29, 92, 107, 0.35); }
     .kpi-value {
       font-size: 1.45rem;
       font-weight: 600;
@@ -34,22 +34,22 @@
     .progress-track {
       width: 100%;
       height: 8px;
-      background-color: var(--bg-subtle);
+      background-color: var(--color-secondary-soft);
       border-radius: 6px;
       overflow: hidden;
       margin: 12px 0;
     }
     .progress-fill {
       height: 100%;
-      background-color: var(--color-ink);
+      background-color: var(--color-secondary);
       transition: width 250ms var(--ease-out);
     }
     .status-pill-due {
-      color: #B91C1C;
+      color: var(--color-primary);
       font-weight: 600;
     }
     .status-pill-paid {
-      color: var(--color-muted);
+      color: var(--color-secondary);
       font-weight: 500;
     }
     .split-banner {
@@ -59,7 +59,7 @@
       align-items: center;
       gap: 14px;
       padding: 18px 20px;
-      border: 1px solid var(--color-border);
+      border: 1px solid rgba(29, 92, 107, 0.28);
       border-radius: var(--radius-card);
       margin-bottom: 20px;
       background-color: var(--bg-surface);
@@ -69,8 +69,8 @@
       flex-wrap: wrap;
       gap: 8px;
     }
-    .amount-in { font-size: 1.05rem; font-weight: 600; font-variant-numeric: tabular-nums; color: #15803D; }
-    .amount-out { font-size: 1.05rem; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--color-ink); }
+    .amount-in { font-size: 1.05rem; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--color-secondary); }
+    .amount-out { font-size: 1.05rem; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--color-primary); }
   </style>
 </head>
 <body>

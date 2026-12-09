@@ -53,7 +53,7 @@
     .auth-logo {
       width: 36px;
       height: 36px;
-      background-color: var(--color-ink);
+      background-color: var(--color-primary);
       border-radius: 8px;
       display: flex;
       align-items: center;
@@ -79,8 +79,9 @@
       margin: 14px 0 8px 0;
     }
     .otp-badge-demo {
-      background-color: var(--bg-subtle);
-      border: 1px solid var(--color-border);
+      background-color: var(--color-secondary-soft);
+      border: 1px solid rgba(29, 92, 107, 0.25);
+      color: var(--color-secondary);
       border-radius: var(--radius-control);
       padding: 10px 14px;
       font-weight: 600;
@@ -89,7 +90,7 @@
       display: none;
     }
     .auth-error {
-      color: #B91C1C;
+      color: var(--color-primary);
       font-weight: 600;
       font-size: 0.85rem;
       margin-bottom: 12px;
@@ -398,7 +399,7 @@
 
         <div style="background-color: var(--bg-canvas); border: 1px solid var(--color-border); padding: 16px; border-radius: var(--radius-card); margin-bottom: 20px;">
           <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 10px;">
-            <div id="userAvatarBubble" style="width: 42px; height: 42px; border-radius: 8px; background-color: var(--color-ink); color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 1rem;">U</div>
+            <div id="userAvatarBubble" style="width: 42px; height: 42px; border-radius: 8px; background-color: var(--color-secondary); color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 1rem;">U</div>
             <div>
               <h3 id="displayUserName" style="font-size: 0.95rem; color: var(--color-ink);">Utente</h3>
               <p id="displayUserEmail" style="font-size: 0.82rem; color: var(--color-muted);">email@esempio.it</p>
@@ -491,7 +492,7 @@
             <input type="password" id="ghToken" class="form-control" placeholder="github_pat_..." required>
           </div>
           <label style="display: flex; align-items: center; gap: 8px; margin-bottom: 14px; cursor: pointer; font-weight: 500; font-size: 0.84rem; color: var(--color-secondary);">
-            <input type="checkbox" id="ghAutoPullCheck" checked style="width: 16px; height: 16px; accent-color: var(--color-ink);">
+            <input type="checkbox" id="ghAutoPullCheck" checked style="width: 16px; height: 16px; accent-color: var(--color-primary);">
             <span>Aggiorna automaticamente dal Cloud all'apertura</span>
           </label>
           <div style="display: flex; flex-direction: column; gap: 8px; margin-bottom: 16px;">
