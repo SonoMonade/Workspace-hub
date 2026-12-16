@@ -363,6 +363,415 @@
         justify-content: flex-end;
       }
     }
+
+    /* --- GOOGLE WORKSPACE HUB (CALENDAR, TASKS, DRIVE) --- */
+    .gw-panel {
+      margin-top: 24px;
+      padding: 20px;
+      background-color: var(--bg-surface);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-card);
+    }
+    .gw-panel.is-solo {
+      margin-top: 0;
+    }
+    .gw-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--color-border);
+      margin-bottom: 16px;
+    }
+    .gw-header-title-group {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .gw-brand-mark {
+      width: 36px;
+      height: 36px;
+      border-radius: 8px;
+      border: 1px solid var(--color-border);
+      background-color: var(--bg-canvas);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .gw-title {
+      margin: 0;
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--color-ink);
+      letter-spacing: -0.01em;
+    }
+    .gw-subtitle {
+      margin: 2px 0 0;
+      font-size: 0.82rem;
+      color: var(--color-muted);
+    }
+    .gw-header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .gw-header-actions .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .gw-error-banner {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 14px;
+      margin-bottom: 14px;
+      border-radius: var(--radius-control);
+      background-color: var(--color-primary-soft);
+      border: 1px solid rgba(176, 74, 51, 0.25);
+      color: var(--color-primary);
+      font-size: 0.84rem;
+      font-weight: 500;
+    }
+    .gw-connect-card {
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+    .gw-connect-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+    }
+    @media (max-width: 720px) {
+      .gw-connect-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+    .gw-connect-feature {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 12px;
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-control);
+      background-color: var(--bg-canvas);
+    }
+    .gw-connect-feature strong {
+      display: block;
+      font-size: 0.86rem;
+      color: var(--color-ink);
+      margin-bottom: 3px;
+    }
+    .gw-connect-feature p {
+      margin: 0;
+      font-size: 0.78rem;
+      line-height: 1.4;
+      color: var(--color-muted);
+    }
+    .gw-connect-footer {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+    }
+    /* Official Google Sign-In Material Button */
+    .gsi-material-button {
+      -moz-user-select: none;
+      -webkit-user-select: none;
+      -ms-user-select: none;
+      background-color: #ffffff;
+      border: 1px solid #747775;
+      border-radius: 6px;
+      box-sizing: border-box;
+      color: #1f1f1f;
+      cursor: pointer;
+      font-family: 'Plus Jakarta Sans', 'Roboto', arial, sans-serif;
+      font-size: 14px;
+      height: 40px;
+      letter-spacing: 0.15px;
+      outline: none;
+      overflow: hidden;
+      padding: 0 14px;
+      position: relative;
+      text-align: center;
+      transition: background-color 0.2s, border-color 0.2s, box-shadow 0.2s;
+      vertical-align: middle;
+      white-space: nowrap;
+      width: auto;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .gsi-material-button:hover:not(:disabled) {
+      box-shadow: 0 1px 2px 0 rgba(60, 64, 67, 0.25), 0 1px 3px 1px rgba(60, 64, 67, 0.12);
+      border-color: #1f1f1f;
+    }
+    .gsi-material-button:disabled {
+      cursor: default;
+      opacity: 0.55;
+    }
+    .gsi-material-button-content-wrapper {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .gsi-material-button-icon {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: 18px;
+      width: 18px;
+    }
+    .gsi-material-button-contents {
+      font-weight: 600;
+      color: #1f1f1f;
+    }
+    .gw-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      border-bottom: 1px solid var(--color-border);
+      padding-bottom: 12px;
+      margin-bottom: 16px;
+    }
+    .gw-tab-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 7px 12px;
+      border-radius: var(--radius-control);
+      border: 1px solid var(--color-border);
+      background-color: var(--bg-canvas);
+      color: var(--color-ink);
+      font-family: inherit;
+      font-size: 0.84rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color 150ms var(--ease-out), border-color 150ms var(--ease-out), color 150ms var(--ease-out);
+    }
+    .gw-tab-btn:hover {
+      border-color: var(--color-secondary);
+    }
+    .gw-tab-btn.active {
+      background-color: var(--color-secondary);
+      border-color: var(--color-secondary);
+      color: #ffffff;
+    }
+    .gw-tab-count {
+      font-size: 0.75rem;
+      font-variant-numeric: tabular-nums;
+      opacity: 0.85;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background-color: rgba(20, 20, 20, 0.08);
+    }
+    .gw-tab-btn.active .gw-tab-count {
+      background-color: rgba(255, 255, 255, 0.22);
+      color: #ffffff;
+    }
+    .gw-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .gw-segmented {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .gw-inline-form {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: 14px;
+      margin-bottom: 14px;
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-control);
+      background-color: var(--bg-canvas);
+    }
+    .gw-form-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .gw-form-row .form-control {
+      flex: 1 1 180px;
+    }
+    .gw-input-date {
+      flex: 0 1 170px !important;
+    }
+    .gw-form-footer {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+    .gw-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .gw-item-card {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 13px 15px;
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-control);
+      background-color: var(--bg-canvas);
+    }
+    .gw-item-card.is-done {
+      opacity: 0.55;
+    }
+    .gw-item-card.is-done .agenda-title {
+      text-decoration: line-through;
+    }
+    .gw-item-left {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      flex: 1;
+      min-width: 0;
+    }
+    .gw-item-info {
+      min-width: 0;
+      flex: 1;
+    }
+    .gw-truncate-note {
+      display: inline-block;
+      max-width: 320px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      vertical-align: bottom;
+    }
+    .gw-drive-card {
+      flex-direction: column;
+      align-items: stretch;
+    }
+    .gw-drive-main {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .gw-attach-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding-top: 10px;
+      margin-top: 4px;
+      border-top: 1px dashed var(--color-border);
+    }
+    .gw-btn-danger {
+      color: var(--color-primary);
+    }
+    .gw-empty-box {
+      padding: 20px;
+      text-align: center;
+      font-size: 0.86rem;
+      color: var(--color-muted);
+      border: 1px dashed var(--color-border);
+      border-radius: var(--radius-control);
+      background-color: var(--bg-canvas);
+    }
+    .gw-push-box {
+      margin-top: 16px;
+      padding-top: 14px;
+      border-top: 1px solid var(--color-border);
+    }
+    .gw-push-title {
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--color-muted);
+      margin-bottom: 8px;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+    .gw-push-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .gw-push-chip {
+      border: 1px solid var(--color-border);
+      background-color: var(--bg-canvas);
+      color: var(--color-ink);
+      font-family: inherit;
+      font-size: 0.8rem;
+      font-weight: 500;
+      padding: 5px 10px;
+      border-radius: var(--radius-control);
+      cursor: pointer;
+      transition: border-color 150ms var(--ease-out), color 150ms var(--ease-out);
+    }
+    .gw-push-chip:hover {
+      border-color: var(--color-secondary);
+      color: var(--color-secondary);
+    }
+    .gw-modal-overlay {
+      position: fixed;
+      inset: 0;
+      background-color: rgba(20, 20, 20, 0.48);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 9999;
+    }
+    .gw-modal-card {
+      width: 100%;
+      max-width: 440px;
+      background-color: var(--bg-surface);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-card);
+      padding: 22px;
+      box-shadow: 0 18px 40px rgba(20, 20, 20, 0.16);
+    }
+    .gw-modal-title {
+      margin: 0 0 8px;
+      font-size: 1.02rem;
+      font-weight: 700;
+      color: var(--color-ink);
+    }
+    .gw-modal-desc {
+      margin: 0 0 14px;
+      font-size: 0.86rem;
+      line-height: 1.45;
+      color: var(--color-muted);
+    }
+    .gw-modal-details {
+      margin: 0 0 18px;
+      padding: 10px 14px;
+      list-style: none;
+      background-color: var(--bg-canvas);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-control);
+      font-size: 0.83rem;
+      color: var(--color-ink);
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .gw-modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+    @media (max-width: 600px) {
+      .gw-item-card,
+      .gw-drive-main {
+        flex-direction: column;
+      }
+    }
   </style>
 </head>
 <body>
@@ -408,6 +817,7 @@
           <button type="button" class="chip active" data-cal-view="focus">Oggi / Focus</button>
           <button type="button" class="chip" data-cal-view="week">Settimana</button>
           <button type="button" class="chip" data-cal-view="backlog">Da Pianificare</button>
+          <button type="button" class="chip" data-cal-view="google">Google Workspace</button>
         </div>
 
         <button type="button" class="btn" id="toggleFiltersBtn" aria-expanded="false" aria-controls="contextFilterBar">
@@ -451,8 +861,11 @@
           </div>
         </aside>
 
-        <!-- Colonna Destra: Lista Task e Impegni -->
-        <section id="calendarViewContainer" aria-live="polite"></section>
+        <!-- Colonna Destra: Lista Task e Impegni + Google Workspace -->
+        <div>
+          <section id="calendarViewContainer" aria-live="polite"></section>
+          <section id="googleWorkspaceRoot" aria-label="Google Calendar, Tasks e Drive"></section>
+        </div>
       </div>
     </main>
   </div>
@@ -1242,7 +1655,70 @@
           unscheduled.forEach(item => container.appendChild(createAgendaCardElement(item)));
         }
       }
+
+      const gwPanel = document.getElementById('googleWorkspacePanel');
+      if (currentView === 'google') {
+        container.style.display = 'none';
+        if (gwPanel) gwPanel.classList.add('is-solo');
+      } else {
+        container.style.display = '';
+        if (gwPanel) gwPanel.classList.remove('is-solo');
+      }
+
+      window.dispatchEvent(new CustomEvent('wshub:calendar-state-changed', {
+        detail: { selectedDateIso, items: calendarItems }
+      }));
     }
+
+    // Bridge per il modulo React Google Calendar / Tasks / Drive
+    window.WorkspaceCalendarBridge = {
+      getSelectedDateIso: () => selectedDateIso,
+      getLocalItems: () => calendarItems,
+      importItemToLocal: (incoming) => {
+        if (!incoming || !incoming.extRef) return false;
+        const exists = calendarItems.some(it => it.extRef === incoming.extRef);
+        if (exists) return false;
+        calendarItems.unshift({
+          id: Date.now() + Math.floor(Math.random() * 1000),
+          extRef: incoming.extRef,
+          sourceModule: 'google',
+          type: incoming.type === 'event' ? 'event' : 'task',
+          title: incoming.title || 'Impegno Google',
+          date: incoming.date || selectedDateIso,
+          startTime: incoming.startTime || '',
+          endTime: incoming.endTime || '',
+          context: incoming.context || 'Lavoro & Progetti',
+          recurrence: 'none',
+          notes: incoming.notes || '',
+          priority: false,
+          done: false
+        });
+        saveCalendarItems();
+        return true;
+      },
+      openLocalDrawerWithDriveFile: (fileName, webViewLink) => {
+        const itemDrawer = document.getElementById('itemDrawerOverlay');
+        document.getElementById('itemDrawerTitle').textContent = 'Nuovo Impegno con Allegato Drive';
+        document.getElementById('editItemId').value = '';
+        document.getElementById('detailedItemForm').reset();
+        setDrawerItemType('task');
+        document.getElementById('itemTitleInput').value = fileName || '';
+        document.getElementById('itemDateInput').value = selectedDateIso;
+        document.getElementById('itemNotesInput').value = `Google Drive: ${fileName} (${webViewLink})`;
+        document.getElementById('deleteItemDrawerBtn').style.display = 'none';
+        itemDrawer.classList.add('open');
+      },
+      attachDriveToLocalItem: (itemId, fileName, webViewLink) => {
+        const item = calendarItems.find(it => String(it.id) === String(itemId));
+        if (!item) return false;
+        const refText = `Drive: ${fileName} (${webViewLink})`;
+        item.notes = item.notes ? `${item.notes} · ${refText}` : refText;
+        saveCalendarItems();
+        showToast(`Allegato "${fileName}" aggiunto all'impegno`);
+        return true;
+      },
+      showToast: (msg) => showToast(msg)
+    };
 
     // --- QUICK ADD PARSER INTELLIGENTE ---
     function parseQuickAddText(rawText) {
@@ -1619,5 +2095,6 @@
       }
     }
   </script>
+  <script src="./calendario-google.bundle.js" defer></script>
 </body>
 </html>
