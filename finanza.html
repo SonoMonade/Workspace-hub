@@ -716,8 +716,350 @@
       font-size: 0.86rem;
     }
 
+    /* Spese Rapide (Preset 1-Clic con scelta giorno) */
+    .presets-card {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-card);
+      padding: 16px 20px;
+      margin-bottom: 20px;
+    }
+    .presets-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .presets-title-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+    .presets-title {
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--color-ink);
+    }
+    .preset-date-bar {
+      display: inline-flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+    .preset-day-btn {
+      height: 30px;
+      padding: 0 10px;
+      border-radius: 6px;
+      border: 1px solid var(--color-border);
+      background-color: var(--bg-canvas);
+      color: var(--color-muted);
+      font-size: 0.76rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color 140ms var(--ease-out), color 140ms var(--ease-out), border-color 140ms var(--ease-out);
+      white-space: nowrap;
+    }
+    .preset-day-btn:hover { color: var(--color-ink); }
+    .preset-day-btn.active {
+      background-color: var(--color-secondary-soft);
+      border-color: var(--color-secondary);
+      color: var(--color-secondary);
+    }
+    .preset-date-input {
+      height: 30px;
+      padding: 0 8px;
+      border-radius: 6px;
+      border: 1px solid var(--color-border);
+      background-color: var(--bg-canvas);
+      color: var(--color-ink);
+      font-size: 0.78rem;
+      font-weight: 500;
+      font-family: inherit;
+      font-variant-numeric: tabular-nums;
+    }
+    .preset-date-input:focus {
+      outline: none;
+      border-color: var(--color-secondary);
+    }
+    .presets-actions-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .presets-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .quick-preset-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      padding: 8px 13px;
+      min-height: 42px;
+      border-radius: 9px;
+      border: 1px solid var(--color-border);
+      background-color: var(--bg-canvas);
+      color: var(--color-ink);
+      font-family: inherit;
+      cursor: pointer;
+      transition: border-color 140ms var(--ease-out), background-color 140ms var(--ease-out), transform 140ms var(--ease-out);
+      text-align: left;
+    }
+    .quick-preset-btn:hover {
+      border-color: var(--color-primary);
+      background-color: var(--bg-surface);
+      transform: translateY(-1px);
+    }
+    .quick-preset-btn.is-entrata:hover {
+      border-color: var(--color-secondary);
+    }
+    .quick-preset-btn:active {
+      transform: translateY(0);
+    }
+    .quick-preset-info {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.2;
+    }
+    .quick-preset-name {
+      font-size: 0.84rem;
+      font-weight: 600;
+      color: var(--color-ink);
+      white-space: nowrap;
+    }
+    .quick-preset-meta {
+      font-size: 0.72rem;
+      color: var(--color-muted);
+      white-space: nowrap;
+    }
+    .quick-preset-amount {
+      font-size: 0.84rem;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      color: var(--color-primary);
+      padding-left: 6px;
+      border-left: 1px solid var(--color-border);
+      white-space: nowrap;
+    }
+    .quick-preset-btn.is-entrata .quick-preset-amount {
+      color: var(--color-secondary);
+    }
+    .preset-manage-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 16px;
+      padding-top: 14px;
+      border-top: 1px solid var(--color-border);
+    }
+    .preset-manage-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 12px;
+      border: 1px solid var(--color-border);
+      border-radius: 8px;
+      background-color: var(--bg-canvas);
+    }
+
+    /* Recharts: Andamento Flusso di Cassa & Categorie Mensili */
+    .recharts-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+      gap: 18px;
+      margin-bottom: 20px;
+    }
+    .rc-card {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-card);
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      min-width: 0;
+    }
+    .rc-card-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+    }
+    .rc-card-title {
+      font-size: 0.96rem;
+      font-weight: 600;
+      color: var(--color-ink);
+      margin: 0 0 4px 0;
+    }
+    .rc-meta-line {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.78rem;
+      color: var(--color-muted);
+      font-variant-numeric: tabular-nums;
+    }
+    .rc-controls-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+    .rc-segmented {
+      display: inline-flex;
+      background-color: var(--bg-canvas);
+      border: 1px solid var(--color-border);
+      border-radius: 7px;
+      padding: 2px;
+      gap: 2px;
+    }
+    .rc-seg-btn {
+      border: none;
+      background: transparent;
+      color: var(--color-muted);
+      font-size: 0.74rem;
+      font-weight: 600;
+      padding: 4px 9px;
+      border-radius: 5px;
+      cursor: pointer;
+      white-space: nowrap;
+      font-family: inherit;
+      transition: background-color 140ms var(--ease-out), color 140ms var(--ease-out);
+    }
+    .rc-seg-btn:hover { color: var(--color-ink); }
+    .rc-seg-btn.active {
+      background-color: var(--color-secondary);
+      color: #FFFFFF;
+    }
+    .rc-chart-box {
+      width: 100%;
+      min-height: 205px;
+    }
+    .rc-tooltip {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--color-border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      box-shadow: 0 6px 20px rgba(20, 20, 20, 0.08);
+      font-size: 0.78rem;
+      min-width: 165px;
+    }
+    .rc-tooltip-title {
+      font-weight: 600;
+      color: var(--color-ink);
+      margin-bottom: 6px;
+      padding-bottom: 5px;
+      border-bottom: 1px solid var(--color-border);
+    }
+    .rc-tooltip-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-top: 4px;
+      font-variant-numeric: tabular-nums;
+    }
+    .rc-tooltip-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--color-muted);
+    }
+    .rc-tooltip-val {
+      font-weight: 600;
+      color: var(--color-ink);
+    }
+    .rc-swatch {
+      width: 8px;
+      height: 8px;
+      border-radius: 2px;
+      display: inline-block;
+      flex-shrink: 0;
+    }
+    .rc-line-swatch {
+      width: 12px;
+      height: 2px;
+      display: inline-block;
+      flex-shrink: 0;
+    }
+    .rc-legend-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px 16px;
+      padding-top: 10px;
+      border-top: 1px solid var(--color-border);
+      font-size: 0.76rem;
+      color: var(--color-muted);
+    }
+    .rc-legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .rc-cat-list {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      padding-top: 8px;
+      border-top: 1px solid var(--color-border);
+    }
+    .rc-cat-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 7px;
+      border: none;
+      border-radius: 6px;
+      background: transparent;
+      cursor: pointer;
+      font-family: inherit;
+      font-size: 0.78rem;
+      color: var(--color-ink);
+      transition: background-color 140ms var(--ease-out);
+      text-align: left;
+    }
+    .rc-cat-item:hover { background-color: var(--bg-canvas); }
+    .rc-cat-left {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      min-width: 0;
+    }
+    .rc-cat-name {
+      font-weight: 500;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .rc-cat-right {
+      color: var(--color-muted);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    .rc-empty {
+      min-height: 210px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      text-align: center;
+      color: var(--color-muted);
+      font-size: 0.84rem;
+    }
+
     @media (max-width: 980px) {
-      .dashboard-cal-split {
+      .dashboard-cal-split,
+      .recharts-grid {
         grid-template-columns: 1fr;
       }
     }
@@ -811,6 +1153,25 @@
         </div>
       </section>
 
+      <!-- SPESE RAPIDE (PRESET 1-CLIC CON SCELTA GIORNO) -->
+      <section class="presets-card" id="quickPresetsCard" aria-label="Spese rapide con un clic">
+        <div class="presets-header">
+          <div class="presets-title-group">
+            <span class="presets-title">Spese Rapide (1 clic)</span>
+            <div class="preset-date-bar" aria-label="Giorno per spesa rapida">
+              <button type="button" class="preset-day-btn active" id="presetDayTodayBtn">Oggi</button>
+              <button type="button" class="preset-day-btn" id="presetDayYesterdayBtn">Ieri</button>
+              <input type="date" id="quickPresetDateInput" class="preset-date-input" aria-label="Seleziona giorno spesa rapida">
+            </div>
+          </div>
+          <div class="presets-actions-right">
+            <button type="button" class="btn btn-mini btn-ghost" id="undoLastPresetBtn" style="display: none;">Annulla ultimo</button>
+            <button type="button" class="btn btn-mini" id="openPresetManagerBtn">+ Nuovo Preset</button>
+          </div>
+        </div>
+        <div class="presets-grid" id="quickPresetsGrid"></div>
+      </section>
+
       <!-- NAVIGAZIONE SEZIONI -->
       <nav class="filter-bar" id="finanzaTabsBar" aria-label="Sezioni finanziarie">
         <button type="button" class="chip active" data-fin-tab="dashboard">Dashboard & Calendario</button>
@@ -886,6 +1247,9 @@
             </div>
           </div>
         </div>
+
+        <!-- GRAFICI INTERATTIVI RECHARTS (FLUSSO DI CASSA + CATEGORIE MENSILI) -->
+        <section id="finanzaRechartsRoot" aria-label="Grafici flusso di cassa e categorie mensili"></section>
 
         <!-- PANNELLO CONTROLLO BUDGET + CATEGORIE -->
         <section class="insights-grid" aria-label="Controllo budget e categorie di spesa">
@@ -1148,6 +1512,13 @@
             <span>Mostra anche nel Calendario Impegni</span>
           </label>
 
+          <!-- Salva come tasto rapido (Preset) -->
+          <label class="sync-cal-toggle" id="saveAsPresetRow">
+            <input type="checkbox" id="entrySaveAsPreset">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+            <span>Salva anche come tasto rapido (Preset)</span>
+          </label>
+
           <!-- Note & Dettagli -->
           <div class="form-group">
             <label for="entryNotes">Note & Dettagli (opzionale)</label>
@@ -1166,12 +1537,94 @@
     </div>
   </div>
 
+  <!-- DRAWER GESTIONE & CREAZIONE PRESET SPESE RAPIDE -->
+  <div class="drawer-overlay" id="presetManagerOverlay" role="dialog" aria-modal="true" aria-labelledby="presetManagerTitle">
+    <div class="side-sheet" style="max-width: 460px;">
+      <div>
+        <div class="sheet-header">
+          <h2 id="presetManagerTitle" style="margin-bottom: 0;">Preset Spese Rapide</h2>
+          <button type="button" class="btn btn-mini" id="closePresetManagerBtn">Chiudi</button>
+        </div>
+
+        <p style="font-size: 0.84rem; color: var(--color-muted); margin-bottom: 14px;">
+          Crea tasti rapidi personalizzati (es. Tabacco, Caffè, Parcheggio, Pranzo) da registrare con un clic sul giorno selezionato.
+        </p>
+
+        <form id="presetManagerForm">
+          <input type="hidden" id="editPresetId" value="">
+
+          <div class="form-grid" style="margin-top: 0; margin-bottom: 12px;">
+            <div class="form-group">
+              <label for="presetNameInput">Nome tasto</label>
+              <input type="text" id="presetNameInput" class="form-control" required placeholder="Es. Tabacco, Caffè, Benzina...">
+            </div>
+            <div class="form-group">
+              <label for="presetAmountInput">Importo (€)</label>
+              <input type="number" id="presetAmountInput" class="form-control" step="0.01" min="0.01" required placeholder="6.50">
+            </div>
+          </div>
+
+          <div class="form-grid" style="margin-top: 0; margin-bottom: 12px;">
+            <div class="form-group">
+              <label for="presetTypeInput">Tipo</label>
+              <select id="presetTypeInput" class="form-control">
+                <option value="uscita">Uscita (Spesa)</option>
+                <option value="entrata">Entrata</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="presetCategoryInput">Categoria</label>
+              <select id="presetCategoryInput" class="form-control">
+                <option value="Tempo Libero">Tempo Libero</option>
+                <option value="Casa & Alimentari">Casa & Alimentari</option>
+                <option value="Trasporti & Mobilità">Trasporti & Mobilità</option>
+                <option value="Salute & Personale">Salute & Personale</option>
+                <option value="Lavoro & Progetti">Lavoro & Progetti</option>
+                <option value="Didattica & Corsi">Didattica & Corsi</option>
+                <option value="Botanica & Hobby">Botanica & Hobby</option>
+                <option value="Tasse & Contributi">Tasse & Contributi</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="presetMethodInput">Metodo predefinito</label>
+            <select id="presetMethodInput" class="form-control">
+              <option value="Carta">Carta</option>
+              <option value="Contanti">Contanti</option>
+              <option value="Bonifico">Bonifico</option>
+              <option value="Addebito diretto">Addebito diretto</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="presetNoteInput">Nota predefinita (opzionale)</label>
+            <input type="text" id="presetNoteInput" class="form-control" placeholder="Es. Tabaccheria sotto casa, pausa pranzo...">
+          </div>
+
+          <label class="sync-cal-toggle">
+            <input type="checkbox" id="presetSyncCalInput">
+            <span>Mostra nel Calendario Impegni quando cliccato</span>
+          </label>
+
+          <div style="display: flex; gap: 8px;">
+            <button type="submit" class="btn btn-primary" id="savePresetSubmitBtn" style="flex: 1;"><span>Salva Preset</span></button>
+            <button type="button" class="btn btn-ghost" id="cancelEditPresetBtn" style="display: none;">Annulla</button>
+          </div>
+        </form>
+
+        <div class="preset-manage-list" id="presetManageList"></div>
+      </div>
+    </div>
+  </div>
+
   <div class="toast-box" id="toastBox" role="status" aria-live="polite">
     <span class="toast-dot"></span>
     <span id="toastMessage">Operazione completata</span>
   </div>
 
   <script src="./hub-core.js"></script>
+  <script src="./finanza-charts.bundle.js" defer></script>
   <script>
     const STORAGE_KEY_FINANZA = 'ws_module_finanza';
     const STORAGE_KEY_CALENDARIO = 'ws_module_calendario';
@@ -1260,8 +1713,16 @@
       return 'Casa & Utenze';
     }
 
+    const defaultPresets = [
+      { id: 1001, titolo: 'Tabacco', importo: 6.50, tipo: 'uscita', ambito: 'Tempo Libero', metodo: 'Contanti', note: '', syncCalendar: false },
+      { id: 1002, titolo: 'Caffè / Colazione', importo: 2.50, tipo: 'uscita', ambito: 'Tempo Libero', metodo: 'Contanti', note: '', syncCalendar: false },
+      { id: 1003, titolo: 'Spesa veloce', importo: 20.00, tipo: 'uscita', ambito: 'Casa & Alimentari', metodo: 'Carta', note: '', syncCalendar: false },
+      { id: 1004, titolo: 'Carburante / Trasporti', importo: 25.00, tipo: 'uscita', ambito: 'Trasporti & Mobilità', metodo: 'Carta', note: '', syncCalendar: false }
+    ];
+
     const defaultFinanzaState = {
       budgetMensile: 1200,
+      presets: JSON.parse(JSON.stringify(defaultPresets)),
       bollette: [
         {
           id: 501,
@@ -1335,6 +1796,8 @@
     let activeTab = 'dashboard';
     let composerType = 'uscita';
     let selectedCalDate = todayIso;
+    let quickPresetDate = todayIso;
+    let lastQuickMovId = null;
     let displayedCalMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
 
     const formatEur = (val) => WorkspaceHub.formatEuro(val);
@@ -1535,6 +1998,7 @@
 
         btn.addEventListener('click', () => {
           selectedCalDate = cellIso;
+          setQuickPresetDate(cellIso);
           if (cellDate.getMonth() !== month) {
             displayedCalMonth = new Date(cellDate.getFullYear(), cellDate.getMonth(), 1);
           }
@@ -1762,8 +2226,10 @@
       document.getElementById('fieldsFondo').classList.toggle('visible', type === 'fondo');
 
       const isFondo = type === 'fondo';
+      const isMov = type === 'uscita' || type === 'entrata';
       entryDateGroup.style.display = isFondo ? 'none' : 'flex';
       syncCalendarRow.style.display = isFondo ? 'none' : 'flex';
+      document.getElementById('saveAsPresetRow').style.display = (isMov && !editRecordIdEl.value) ? 'flex' : 'none';
       document.getElementById('entryDate').required = !isFondo;
       quickAmountsRow.style.display = isFondo ? 'none' : 'flex';
 
@@ -2179,7 +2645,9 @@
         splitDescEl.textContent = 'Conguaglio a favore del coinquilino/partner.';
       }
 
+      renderQuickPresets();
       renderFinancialCalendar();
+      updateRechartsView();
       renderBudgetAndCategories();
       populateDynamicFilters();
       renderMovimentiList();
@@ -2368,10 +2836,166 @@
       }
     }
 
+    function updateRechartsView() {
+      const y = displayedCalMonth.getFullYear();
+      const m = String(displayedCalMonth.getMonth() + 1).padStart(2, '0');
+      const selectedMonth = `${y}-${m}`;
+      const options = {
+        selectedMonth,
+        onSelectCategory: (catName) => {
+          switchTab('cassa');
+          document.getElementById('movTypeFilter').value = 'uscita';
+          document.getElementById('movCatFilter').value = catName;
+          renderMovimentiList();
+          WorkspaceHub.showToast(`Filtrato per: ${catName}`);
+        }
+      };
+      window.__finanzaInitialChartsPayload = { state: finanzaState, options };
+      if (typeof window.renderFinanzaCharts === 'function') {
+        window.renderFinanzaCharts(finanzaState, options);
+      }
+    }
+
     function switchTab(tabName) {
       activeTab = tabName;
       document.querySelectorAll('[data-fin-tab]').forEach(b => b.classList.toggle('active', b.getAttribute('data-fin-tab') === activeTab));
       document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('active', p.id === `panel-${activeTab}`));
+      if (activeTab === 'dashboard') {
+        updateRechartsView();
+      }
+    }
+
+    /* --- SPESE RAPIDE (PRESET 1-CLIC) --- */
+    function setQuickPresetDate(isoDate) {
+      quickPresetDate = isoDate || todayIso;
+      const input = document.getElementById('quickPresetDateInput');
+      if (input) input.value = quickPresetDate;
+      const yesterdayIso = addDaysIso(todayIso, -1);
+      const btnToday = document.getElementById('presetDayTodayBtn');
+      const btnYesterday = document.getElementById('presetDayYesterdayBtn');
+      if (btnToday) btnToday.classList.toggle('active', quickPresetDate === todayIso);
+      if (btnYesterday) btnYesterday.classList.toggle('active', quickPresetDate === yesterdayIso);
+    }
+
+    function triggerQuickPreset(presetId) {
+      const p = (finanzaState.presets || []).find(x => x.id === presetId);
+      if (!p) return;
+      const targetDate = document.getElementById('quickPresetDateInput').value || quickPresetDate || todayIso;
+      const newId = Date.now();
+      finanzaState.movimenti.unshift({
+        id: newId,
+        tipo: p.tipo || 'uscita',
+        titolo: p.titolo,
+        importo: Number(p.importo) || 0,
+        ambito: p.ambito || 'Tempo Libero',
+        metodo: p.metodo || 'Carta',
+        data: targetDate,
+        syncCalendar: !!p.syncCalendar,
+        note: p.note || ''
+      });
+      lastQuickMovId = newId;
+      selectedCalDate = targetDate;
+      const dt = new Date(targetDate + 'T12:00:00');
+      displayedCalMonth = new Date(dt.getFullYear(), dt.getMonth(), 1);
+      saveFinanzaState();
+      const sign = p.tipo === 'entrata' ? '+' : '-';
+      WorkspaceHub.showToast(`Aggiunto: ${p.titolo} (${sign}${formatEur(p.importo)}) · ${formatShortDate(targetDate)}`);
+    }
+
+    function renderQuickPresets() {
+      const grid = document.getElementById('quickPresetsGrid');
+      const manageList = document.getElementById('presetManageList');
+      const undoBtn = document.getElementById('undoLastPresetBtn');
+      if (!grid) return;
+
+      const presets = Array.isArray(finanzaState.presets) ? finanzaState.presets : [];
+      if (undoBtn) {
+        const canUndo = lastQuickMovId && finanzaState.movimenti.some(m => m.id === lastQuickMovId);
+        undoBtn.style.display = canUndo ? 'inline-flex' : 'none';
+      }
+
+      grid.innerHTML = '';
+      if (presets.length === 0) {
+        grid.innerHTML = '<span class="kpi-sub">Nessun tasto rapido configurato. Clicca "+ Nuovo Preset" per creare spese come Tabacco, Caffè o Trasporti.</span>';
+      } else {
+        presets.forEach(p => {
+          const isEntrata = p.tipo === 'entrata';
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = `quick-preset-btn ${isEntrata ? 'is-entrata' : ''}`;
+          btn.title = `Aggiungi "${p.titolo}" (${formatEur(p.importo)}) al ${formatShortDate(quickPresetDate)}`;
+          btn.innerHTML = `
+            <span class="type-symbol is-sm ${isEntrata ? 'is-entrata' : 'is-uscita'}" aria-hidden="true">${CATEGORY_SVG[p.ambito] || TYPE_SVG[p.tipo || 'uscita']}</span>
+            <span class="quick-preset-info">
+              <span class="quick-preset-name">${esc(p.titolo)}</span>
+              <span class="quick-preset-meta">${esc(p.ambito || 'Generale')}${p.metodo ? ` · ${esc(p.metodo)}` : ''}</span>
+            </span>
+            <span class="quick-preset-amount">${isEntrata ? '+' : '-'}${formatEur(p.importo)}</span>
+          `;
+          btn.addEventListener('click', () => triggerQuickPreset(p.id));
+          grid.appendChild(btn);
+        });
+      }
+
+      if (manageList) {
+        manageList.innerHTML = '';
+        if (presets.length === 0) {
+          manageList.innerHTML = '<span class="kpi-sub">Nessun preset salvato.</span>';
+        } else {
+          presets.forEach(p => {
+            const row = document.createElement('div');
+            row.className = 'preset-manage-item';
+            row.innerHTML = `
+              <div style="display: flex; align-items: center; gap: 9px; min-width: 0;">
+                ${renderTypeBadge(p.tipo || 'uscita', true)}
+                <div style="min-width: 0;">
+                  <div style="font-size: 0.86rem; font-weight: 600; color: var(--color-ink);">${esc(p.titolo)} · <span style="font-variant-numeric: tabular-nums;">${formatEur(p.importo)}</span></div>
+                  <div style="font-size: 0.74rem; color: var(--color-muted);">${esc(p.ambito || '')} · ${esc(p.metodo || '')}${p.note ? ` · ${esc(p.note)}` : ''}</div>
+                </div>
+              </div>
+              <div style="display: flex; gap: 6px; flex-shrink: 0;">
+                <button type="button" class="btn btn-mini" data-edit-preset="${p.id}">Modifica</button>
+                <button type="button" class="btn btn-mini btn-ghost" data-del-preset="${p.id}">Elimina</button>
+              </div>
+            `;
+            manageList.appendChild(row);
+          });
+
+          manageList.querySelectorAll('[data-edit-preset]').forEach(btn => {
+            btn.addEventListener('click', () => {
+              const p = finanzaState.presets.find(x => x.id === Number(btn.getAttribute('data-edit-preset')));
+              if (!p) return;
+              document.getElementById('editPresetId').value = String(p.id);
+              document.getElementById('presetNameInput').value = p.titolo || '';
+              document.getElementById('presetAmountInput').value = p.importo || '';
+              document.getElementById('presetTypeInput').value = p.tipo || 'uscita';
+              document.getElementById('presetCategoryInput').value = p.ambito || 'Tempo Libero';
+              document.getElementById('presetMethodInput').value = p.metodo || 'Carta';
+              document.getElementById('presetNoteInput').value = p.note || '';
+              document.getElementById('presetSyncCalInput').checked = !!p.syncCalendar;
+              document.getElementById('savePresetSubmitBtn').querySelector('span').textContent = 'Aggiorna Preset';
+              document.getElementById('cancelEditPresetBtn').style.display = 'inline-flex';
+              document.getElementById('presetNameInput').focus();
+            });
+          });
+
+          manageList.querySelectorAll('[data-del-preset]').forEach(btn => {
+            btn.addEventListener('click', () => {
+              const id = Number(btn.getAttribute('data-del-preset'));
+              finanzaState.presets = finanzaState.presets.filter(x => x.id !== id);
+              saveFinanzaState();
+              WorkspaceHub.showToast('Preset eliminato');
+            });
+          });
+        }
+      }
+    }
+
+    function resetPresetManagerForm() {
+      document.getElementById('presetManagerForm').reset();
+      document.getElementById('editPresetId').value = '';
+      document.getElementById('savePresetSubmitBtn').querySelector('span').textContent = 'Salva Preset';
+      document.getElementById('cancelEditPresetBtn').style.display = 'none';
     }
 
     window.addEventListener('DOMContentLoaded', () => {
@@ -2379,6 +3003,7 @@
       if (saved && typeof saved === 'object') {
         finanzaState = {
           budgetMensile: Number(saved.budgetMensile) || 1200,
+          presets: Array.isArray(saved.presets) ? saved.presets : JSON.parse(JSON.stringify(defaultPresets)),
           bollette: Array.isArray(saved.bollette) ? saved.bollette : [],
           speseCondivise: Array.isArray(saved.speseCondivise) ? saved.speseCondivise : [],
           movimenti: Array.isArray(saved.movimenti) ? saved.movimenti : [],
@@ -2386,8 +3011,75 @@
         };
       }
 
+      setQuickPresetDate(todayIso);
+
       const monthName = new Date().toLocaleDateString('it-IT', { month: 'long', year: 'numeric' });
       document.getElementById('finanzaMonthBadge').textContent = monthName.charAt(0).toUpperCase() + monthName.slice(1);
+
+      /* Spese Rapide (Preset) controls */
+      document.getElementById('presetDayTodayBtn').addEventListener('click', () => {
+        setQuickPresetDate(todayIso);
+        selectedCalDate = todayIso;
+        renderFinancialCalendar();
+      });
+      document.getElementById('presetDayYesterdayBtn').addEventListener('click', () => {
+        const yIso = addDaysIso(todayIso, -1);
+        setQuickPresetDate(yIso);
+        selectedCalDate = yIso;
+        renderFinancialCalendar();
+      });
+      document.getElementById('quickPresetDateInput').addEventListener('change', (e) => {
+        const val = e.target.value || todayIso;
+        setQuickPresetDate(val);
+        selectedCalDate = val;
+        const dt = new Date(val + 'T12:00:00');
+        displayedCalMonth = new Date(dt.getFullYear(), dt.getMonth(), 1);
+        renderFinancialCalendar();
+      });
+      document.getElementById('undoLastPresetBtn').addEventListener('click', () => {
+        if (!lastQuickMovId) return;
+        finanzaState.movimenti = finanzaState.movimenti.filter(m => m.id !== lastQuickMovId);
+        lastQuickMovId = null;
+        saveFinanzaState();
+        WorkspaceHub.showToast('Ultima spesa rapida annullata');
+      });
+
+      /* Drawer Gestione Preset */
+      const presetOverlay = document.getElementById('presetManagerOverlay');
+      document.getElementById('openPresetManagerBtn').addEventListener('click', () => {
+        resetPresetManagerForm();
+        renderQuickPresets();
+        presetOverlay.classList.add('open');
+        setTimeout(() => document.getElementById('presetNameInput').focus(), 40);
+      });
+      document.getElementById('closePresetManagerBtn').addEventListener('click', () => presetOverlay.classList.remove('open'));
+      presetOverlay.addEventListener('click', (e) => { if (e.target === presetOverlay) presetOverlay.classList.remove('open'); });
+      document.getElementById('cancelEditPresetBtn').addEventListener('click', resetPresetManagerForm);
+
+      document.getElementById('presetManagerForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const editId = document.getElementById('editPresetId').value ? Number(document.getElementById('editPresetId').value) : null;
+        const payload = {
+          titolo: document.getElementById('presetNameInput').value.trim(),
+          importo: parseFloat(document.getElementById('presetAmountInput').value) || 0,
+          tipo: document.getElementById('presetTypeInput').value,
+          ambito: document.getElementById('presetCategoryInput').value,
+          metodo: document.getElementById('presetMethodInput').value,
+          note: document.getElementById('presetNoteInput').value.trim(),
+          syncCalendar: document.getElementById('presetSyncCalInput').checked
+        };
+
+        if (editId) {
+          const target = finanzaState.presets.find(x => x.id === editId);
+          if (target) Object.assign(target, payload);
+          WorkspaceHub.showToast(`Preset "${payload.titolo}" aggiornato`);
+        } else {
+          finanzaState.presets.push({ id: Date.now(), ...payload });
+          WorkspaceHub.showToast(`Preset "${payload.titolo}" creato`);
+        }
+        resetPresetManagerForm();
+        saveFinanzaState();
+      });
 
       /* Tabs */
       document.querySelectorAll('[data-fin-tab]').forEach(btn => {
@@ -2398,15 +3090,19 @@
       document.getElementById('finCalPrevBtn').addEventListener('click', () => {
         displayedCalMonth.setMonth(displayedCalMonth.getMonth() - 1);
         renderFinancialCalendar();
+        updateRechartsView();
       });
       document.getElementById('finCalNextBtn').addEventListener('click', () => {
         displayedCalMonth.setMonth(displayedCalMonth.getMonth() + 1);
         renderFinancialCalendar();
+        updateRechartsView();
       });
       document.getElementById('finCalTodayBtn').addEventListener('click', () => {
         selectedCalDate = todayIso;
+        setQuickPresetDate(todayIso);
         displayedCalMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
         renderFinancialCalendar();
+        updateRechartsView();
       });
       document.getElementById('addOnSelectedDateBtn').addEventListener('click', () => {
         openSmartComposer('uscita', null, selectedCalDate);
@@ -2486,8 +3182,26 @@
               syncCalendar,
               note
             });
+            const saveAsPreset = document.getElementById('entrySaveAsPreset').checked;
+            if (saveAsPreset) {
+              finanzaState.presets.push({
+                id: Date.now() + 3,
+                titolo: title,
+                importo: amount,
+                tipo: composerType,
+                ambito,
+                metodo,
+                note,
+                syncCalendar
+              });
+            }
             selectedCalDate = date;
-            WorkspaceHub.showToast(syncCalendar ? 'Registrato e aggiunto al Calendario' : (composerType === 'uscita' ? 'Spesa registrata' : 'Entrata registrata'));
+            setQuickPresetDate(date);
+            WorkspaceHub.showToast(
+              saveAsPreset
+                ? `Registrato e salvato come tasto rapido "${title}"`
+                : (syncCalendar ? 'Registrato e aggiunto al Calendario' : (composerType === 'uscita' ? 'Spesa registrata' : 'Entrata registrata'))
+            );
           }
         } else if (composerType === 'bolletta') {
           const frequenza = document.getElementById('entryFrequenza').value;
@@ -2680,6 +3394,7 @@
           openSmartComposer();
         } else if (e.key === 'Escape') {
           closeSmartComposer();
+          presetOverlay.classList.remove('open');
           budgetEditor.classList.remove('open');
         }
       });

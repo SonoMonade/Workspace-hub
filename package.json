@@ -5,10 +5,16 @@
   "scripts": {
     "dev": "node server.js",
     "start": "node server.js",
-    "build": "echo 'Static build successful'",
+    "build": "esbuild src/finanza-charts.tsx --bundle --format=iife --minify --outfile=finanza-charts.bundle.js",
     "lint": "echo 'No linter configured'"
   },
   "dependencies": {
-    "express": "^5.3.0"
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "esbuild": "^0.28.2",
+    "express": "^5.3.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "recharts": "^3.11.3"
   }
 }
