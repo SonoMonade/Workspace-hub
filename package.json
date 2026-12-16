@@ -5,8 +5,8 @@
   "scripts": {
     "dev": "node server.js",
     "start": "node server.js",
-    "build": "esbuild src/finanza-charts.tsx --bundle --format=iife --minify --outfile=finanza-charts.bundle.js && esbuild src/calendario-google.tsx --bundle --format=iife --minify --outfile=calendario-google.bundle.js",
-    "lint": "echo 'No linter configured'"
+    "build": "esbuild src/finanza-charts.tsx --bundle --format=iife --minify --outfile=finanza-charts.bundle.js && esbuild src/calendario-google.tsx --bundle --format=iife --minify --outfile=calendario-google.bundle.js && esbuild src/admin-console.tsx --bundle --format=iife --minify --outfile=admin-console.bundle.js && esbuild src/lavagna-app.tsx --bundle --format=iife --minify --outfile=lavagna-app.bundle.js && esbuild src/hub-tenant.ts --bundle --format=iife --minify --outfile=hub-tenant.bundle.js",
+    "lint": "eslint firestore.rules"
   },
   "dependencies": {
     "@types/react": "^19.3.3",
@@ -17,5 +17,9 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "recharts": "^3.11.3"
+  },
+  "devDependencies": {
+    "@firebase/eslint-plugin-security-rules": "^0.0.2",
+    "eslint": "^10.17.0"
   }
 }

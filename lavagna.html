@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Lavagna Operativa Giornaliera — Workspace Hub</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./style.css">
+  <style>
+    .lav-shell { display: flex; flex-direction: column; gap: 20px; }
+    .lav-muted { color: var(--color-muted); font-size: 0.875rem; }
+    .lav-gate-card {
+      max-width: 560px;
+      margin: 48px auto;
+      padding: 32px;
+      background: var(--bg-surface);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-card);
+    }
+    .lav-hero-head {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 16px;
+      padding-bottom: 18px;
+      border-bottom: 1px solid var(--color-border);
+    }
+    .lav-kicker {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.8rem;
+      color: var(--color-muted);
+      font-weight: 500;
+      margin-bottom: 6px;
+    }
+    .lav-date-title { font-size: clamp(1.4rem, 2.3vw, 1.9rem); letter-spacing: -0.025em; }
+    .lav-head-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+    .lav-ws-select { width: auto; min-width: 210px; min-height: 36px; padding: 4px 10px; font-size: 0.84rem; }
+    .lav-date-nav { display: flex; align-items: center; gap: 6px; }
+    .lav-date-input {
+      height: 32px;
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-control);
+      background: var(--bg-surface);
+      padding: 0 8px;
+      font-family: inherit;
+      font-size: 0.8rem;
+      font-variant-numeric: tabular-nums;
+      color: var(--color-ink);
+    }
+    .lav-kpi-bar {
+      background: var(--bg-surface);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-card);
+      padding: 16px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .lav-kpi-metrics {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+    }
+    @media (max-width: 640px) {
+      .lav-kpi-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    .lav-kpi-label { display: block; font-size: 0.76rem; color: var(--color-muted); font-weight: 500; }
+    .lav-kpi-num { font-size: 1.35rem; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--color-ink); }
+    .lav-kpi-num.is-primary { color: var(--color-primary); }
+    .lav-kpi-num.is-secondary { color: var(--color-secondary); }
+    .lav-progress-track {
+      height: 5px;
+      border-radius: 999px;
+      background: var(--bg-subtle);
+      overflow: hidden;
+    }
+    .lav-progress-fill {
+      height: 100%;
+      background: var(--color-secondary);
+      transition: width 220ms var(--ease-out);
+    }
+    .lav-banner {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 11px 15px;
+      border-radius: var(--radius-control);
+      font-size: 0.85rem;
+      font-weight: 500;
+    }
+    .lav-banner.is-ok {
+      background: var(--color-secondary-soft);
+      border: 1px solid rgba(29, 92, 107, 0.22);
+      color: var(--color-secondary);
+    }
+    .lav-banner.is-err {
+      background: var(--color-primary-soft);
+      border: 1px solid rgba(176, 74, 51, 0.25);
+      color: var(--color-primary);
+    }
+    .lav-capture-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-card);
+      padding: 14px;
+    }
+    .lav-capture-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+    .lav-kind-switch { display: flex; gap: 4px; background: var(--bg-canvas); padding: 3px; border-radius: var(--radius-control); border: 1px solid var(--color-border); }
+    .lav-cap-title { flex: 2 1 240px; }
+    .lav-time-pair { display: flex; gap: 6px; }
+    .lav-time-pair .form-control { width: 106px; }
+    .lav-cap-select { flex: 0 1 155px; }
+    .lav-cap-area { flex: 0 1 130px; }
+    .lav-tools-strip {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+    .lav-google-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+
+    /* 3-Column Operational Board */
+    .lav-board-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 20px;
+      align-items: start;
+    }
+    @media (max-width: 1020px) {
+      .lav-board-grid { grid-template-columns: 1fr; }
+    }
+    .lav-col {
+      background: var(--bg-surface);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-card);
+      padding: 18px;
+      min-width: 0;
+    }
+    .lav-col-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding-bottom: 12px;
+      margin-bottom: 14px;
+      border-bottom: 1px solid var(--color-border);
+    }
+    .lav-col-title-wrap { display: flex; align-items: center; gap: 9px; }
+    .lav-col-title-wrap h2 { margin: 0; font-size: 0.96rem; }
+    .lav-col-icon {
+      width: 28px;
+      height: 28px;
+      border-radius: 7px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .lav-col-icon.is-secondary { background: var(--color-secondary-soft); color: var(--color-secondary); }
+    .lav-col-icon.is-primary { background: var(--color-primary-soft); color: var(--color-primary); }
+    .lav-col-count { font-size: 0.82rem; font-weight: 600; color: var(--color-muted); font-variant-numeric: tabular-nums; }
+    .lav-sub-filters { display: flex; gap: 6px; margin-bottom: 12px; flex-wrap: wrap; }
+    .lav-mini-tab {
+      border: none;
+      background: transparent;
+      padding: 4px 8px;
+      border-radius: 6px;
+      font-size: 0.78rem;
+      font-weight: 500;
+      color: var(--color-muted);
+      cursor: pointer;
+    }
+    .lav-mini-tab.active { background: var(--color-secondary-soft); color: var(--color-secondary); font-weight: 600; }
+    .lav-card-stack { display: flex; flex-direction: column; gap: 10px; }
+    .lav-item {
+      padding: 12px 14px;
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-control);
+      background: var(--bg-canvas);
+      transition: border-color 150ms var(--ease-out);
+    }
+    .lav-item:hover { border-color: var(--color-border-hover); }
+    .lav-item.is-done { opacity: 0.55; }
+    .lav-item.is-done .lav-item-title { text-decoration: line-through; }
+    .lav-item.is-external { background: var(--bg-surface); border-style: dashed; }
+    .lav-item-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 5px;
+    }
+    .lav-time-tag {
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--color-secondary);
+      font-variant-numeric: tabular-nums;
+    }
+    .lav-item-ops { display: flex; gap: 8px; align-items: center; }
+    .lav-text-btn {
+      background: transparent;
+      border: none;
+      padding: 2px 4px;
+      font-family: inherit;
+      font-size: 0.76rem;
+      font-weight: 600;
+      color: var(--color-secondary);
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .lav-text-btn:hover { color: var(--color-primary); text-decoration: underline; }
+    .lav-item-title { font-size: 0.9rem; font-weight: 600; color: var(--color-ink); word-break: break-word; }
+    .lav-item-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 4px;
+      font-size: 0.76rem;
+      color: var(--color-muted);
+    }
+    .lav-item-notes { margin-top: 6px; font-size: 0.8rem; color: var(--color-muted); line-height: 1.45; }
+    .lav-prio-high { color: var(--color-primary); font-weight: 600; }
+    .lav-task-row { display: flex; align-items: flex-start; gap: 10px; }
+    .lav-task-body { flex: 1; min-width: 0; }
+    .lav-status-box {
+      width: 22px;
+      height: 22px;
+      min-width: 22px;
+      border-radius: 6px;
+      border: 1.5px solid var(--color-border-hover);
+      background: var(--bg-surface);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.8rem;
+      font-weight: 700;
+      cursor: pointer;
+      margin-top: 2px;
+    }
+    .lav-status-box.is-doing { border-color: var(--color-primary); color: var(--color-primary); background: var(--color-primary-soft); }
+    .lav-status-box.is-done { border-color: var(--color-secondary); background: var(--color-secondary); color: #ffffff; }
+    .lav-state-label.is-doing { color: var(--color-primary); font-weight: 600; }
+    .lav-state-label.is-done { color: var(--color-secondary); font-weight: 600; }
+    .lav-empty {
+      padding: 20px 14px;
+      text-align: center;
+      font-size: 0.84rem;
+      color: var(--color-muted);
+      border: 1px dashed var(--color-border);
+      border-radius: var(--radius-control);
+    }
+    .lav-ext-section {
+      padding-top: 14px;
+      margin-top: 12px;
+      border-top: 1px solid var(--color-border);
+    }
+    .lav-ext-heading {
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--color-muted);
+      margin-bottom: 8px;
+    }
+    .lav-ext-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 9px 10px;
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-control);
+      background: var(--bg-canvas);
+      margin-bottom: 6px;
+    }
+    .lav-ext-info { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 2px; }
+    .lav-ext-info strong { font-size: 0.82rem; color: var(--color-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .lav-ext-info span { font-size: 0.74rem; color: var(--color-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .lav-modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(20, 20, 20, 0.45);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 999;
+    }
+    .lav-modal-card {
+      width: 100%;
+      max-width: 440px;
+      background: var(--bg-surface);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-card);
+      padding: 24px;
+    }
+    .lav-modal-details {
+      list-style: none;
+      padding: 10px 14px;
+      margin: 0 0 18px;
+      background: var(--bg-canvas);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-control);
+      font-size: 0.83rem;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .lav-modal-actions { display: flex; justify-content: flex-end; gap: 8px; }
+    .gsi-material-button {
+      background: #ffffff;
+      border: 1px solid #747775;
+      border-radius: 6px;
+      color: #1f1f1f;
+      cursor: pointer;
+      font-family: inherit;
+      font-size: 14px;
+      height: 42px;
+      padding: 0 16px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .gsi-material-button:hover { border-color: #1f1f1f; box-shadow: 0 1px 3px rgba(0,0,0,0.14); }
+    .gsi-material-button-content-wrapper { display: flex; align-items: center; gap: 10px; }
+    .gsi-material-button-contents { font-weight: 600; color: #1f1f1f; }
+  </style>
+</head>
+<body>
+  <div class="workspace-wrapper full-width-module">
+    <header class="top-bar">
+      <div class="top-bar-inner">
+        <a href="./index.html" class="brand-wordmark">
+          <span class="brand-mark-dot">W</span>
+          Workspace Hub
+        </a>
+        <nav class="top-nav" aria-label="Navigazione principale">
+          <a href="./index.html" class="nav-link-btn">Dashboard</a>
+          <a href="./lavagna.html" class="nav-link-btn active">Lavagna</a>
+          <a href="./calendario.html" class="nav-link-btn">Calendario</a>
+          <a href="./finanza.html" class="nav-link-btn">Finanza</a>
+          <a href="./admin.html" class="nav-link-btn">Backend Admin</a>
+        </nav>
+        <div class="top-actions">
+          <a href="./calendario.html" class="btn btn-ghost">Calendario</a>
+        </div>
+      </div>
+    </header>
+
+    <main class="main-content" style="max-width: 1280px;">
+      <div id="lavagnaRoot"></div>
+    </main>
+  </div>
+
+  <script src="./lavagna-app.bundle.js" defer></script>
+</body>
+</html>

@@ -1,12 +1,12 @@
 {
-  "version": "2.6.0",
+  "version": "2.7.0",
   "sections": [
     {
       "id": "operativita",
       "label": "Operatività & Gestione",
       "shortLabel": "Operatività",
       "icon": "operativita",
-      "purpose": "Pianificazione attività, finanza personale, bollette e preventivi."
+      "purpose": "Lavagna giornaliera, pianificazione attività, finanza personale, bollette e preventivi."
     },
     {
       "id": "ai-automazione",
@@ -32,16 +32,48 @@
   ],
   "tools": [
     {
-      "id": 1,
-      "title": "Prompt & XML Builder",
-      "category": "ai-automazione",
-      "badge": "Prompt & XML",
-      "desc": "Compositore prompt strutturati con tag XML e archivio Skill / Gem.",
+      "id": 10,
+      "moduleId": "lavagna",
+      "title": "Lavagna Operativa Giornaliera",
+      "category": "operativita",
+      "badge": "Lavagna & Google",
+      "desc": "Vista visuale giornaliera di eventi, task operative e promemoria collegata a Gmail, Calendar, Tasks, Sheets e Docs.",
       "status": "Operativo",
-      "url": "./prompt-builder.html"
+      "url": "./lavagna.html"
+    },
+    {
+      "id": 11,
+      "moduleId": "admin",
+      "title": "Backend & Gestione Clienti",
+      "category": "operativita",
+      "badge": "Admin",
+      "desc": "Console riservata per creare spazi personalizzati per clienti, scegliere i moduli abilitati e inviare accessi via Gmail.",
+      "status": "Riservato Admin",
+      "url": "./admin.html"
+    },
+    {
+      "id": 8,
+      "moduleId": "calendario",
+      "title": "Calendario Impegni & Life Hub",
+      "category": "operativita",
+      "badge": "Calendario",
+      "desc": "Appuntamenti, task ricorrenti, Google Calendar, Google Tasks, Google Drive e scadenze condivise.",
+      "status": "Operativo",
+      "url": "./calendario.html"
+    },
+    {
+      "id": 3,
+      "moduleId": "finanza",
+      "title": "Finanza Personale & Utenze",
+      "category": "operativita",
+      "badge": "Finanza & Casa",
+      "desc": "Spese rapide con preset, grafici mensili, bollette ricorrenti, ripartizione quote condivise e flussi di cassa.",
+      "status": "Operativo",
+      "url": "./finanza.html"
     },
     {
       "id": 2,
+      "moduleId": "preventivi",
       "title": "Gestione Attività & Preventivi",
       "category": "operativita",
       "badge": "Lavoro",
@@ -50,25 +82,18 @@
       "url": "./preventivi.html"
     },
     {
-      "id": 3,
-      "title": "Finanza Personale & Utenze",
-      "category": "operativita",
-      "badge": "Finanza & Casa",
-      "desc": "Bollette ricorrenti, ripartizione quote condivise, flussi di cassa e fondi.",
+      "id": 1,
+      "moduleId": "prompt-builder",
+      "title": "Prompt & XML Builder",
+      "category": "ai-automazione",
+      "badge": "Prompt & XML",
+      "desc": "Compositore prompt strutturati con tag XML e archivio Skill / Gem.",
       "status": "Operativo",
-      "url": "./finanza.html"
-    },
-    {
-      "id": 8,
-      "title": "Calendario Impegni & Life Hub",
-      "category": "operativita",
-      "badge": "Calendario",
-      "desc": "Appuntamenti, task ricorrenti, irrigazione piante, scadenze bollette ed email riepilogo.",
-      "status": "Operativo",
-      "url": "./calendario.html"
+      "url": "./prompt-builder.html"
     },
     {
       "id": 4,
+      "moduleId": "botanica",
       "title": "Archivio Botanico & Stampa",
       "category": "archivi",
       "badge": "Botanica",
@@ -78,6 +103,7 @@
     },
     {
       "id": 5,
+      "moduleId": "note-viaggio",
       "title": "Note di Viaggio & Fotografia",
       "category": "archivi",
       "badge": "Fotografia",
@@ -87,6 +113,7 @@
     },
     {
       "id": 6,
+      "moduleId": "knowledge-base",
       "title": "Knowledge Base & Guide",
       "category": "archivi",
       "badge": "Documenti",
@@ -96,6 +123,7 @@
     },
     {
       "id": 7,
+      "moduleId": "tipografia",
       "title": "Strumento Tipografico & Impaginazione",
       "category": "archivi",
       "badge": "Tipografia",
@@ -105,6 +133,7 @@
     },
     {
       "id": 9,
+      "moduleId": "accessibilita",
       "title": "Accessibilità Didattica & DSA",
       "category": "didattica-lab",
       "badge": "Inclusione",

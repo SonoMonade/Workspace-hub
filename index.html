@@ -295,6 +295,8 @@
 
         <div class="top-actions">
           <input type="file" id="importJsonInput" accept=".json" style="display: none;">
+          <a href="./lavagna.html" class="btn btn-ghost">Lavagna</a>
+          <a href="./admin.html" class="btn btn-ghost" id="openAdminBackendBtn">Backend Admin</a>
           <button type="button" class="btn btn-ghost" id="openUserProfileBtn">Profilo</button>
           <button type="button" class="btn btn-primary" id="openDrawerBtn"><span>+ Nuovo</span></button>
         </div>
@@ -692,6 +694,16 @@
 
     let workspaceState = JSON.parse(JSON.stringify(BUILTIN_DEFAULT_DATA));
     let currentCategory = 'all';
+    let activeTenantWorkspace = null;
+    let activeTenantIsAdmin = false;
+
+    window.WorkspaceHubTenantBridge = {
+      applyClientWorkspace: (ws, isAdminUser) => {
+        activeTenantWorkspace = ws;
+        activeTenantIsAdmin = !!isAdminUser;
+        renderGrid();
+      }
+    };
 
     const toolsGrid = document.getElementById('toolsGrid');
     const searchInput = document.getElementById('searchInput');
@@ -1129,6 +1141,11 @@
       let visibleCount = 0;
 
       workspaceState.tools.forEach((tool) => {
+        if (activeTenantWorkspace && Array.isArray(activeTenantWorkspace.enabledModules)) {
+          const modKey = tool.moduleId || String(tool.url || '').replace('./', '').replace('.html', '');
+          if (modKey === 'admin' && !activeTenantIsAdmin) return;
+          if (modKey !== 'admin' && !activeTenantWorkspace.enabledModules.includes(modKey)) return;
+        }
         const isFav = favIds.includes(tool.id);
         const matchesCategory = (
           currentCategory === 'all' ||
@@ -1143,6 +1160,9 @@
         if (matchesCategory && matchesSearch) {
           visibleCount++;
           const indexLabel = String(visibleCount).padStart(2, '0');
+          const targetUrl = (activeTenantWorkspace && tool.url === './lavagna.html')
+            ? `./lavagna.html?workspace=${encodeURIComponent(activeTenantWorkspace.id)}`
+            : tool.url;
           const card = document.createElement('article');
           card.className = 'tool-card';
           card.innerHTML = `
@@ -1160,7 +1180,7 @@
             </div>
             <div class="card-footer">
               <span class="meta-tag">${tool.status}</span>
-              <a href="${tool.url}" class="card-open-link">Apri <span aria-hidden="true">→</span></a>
+              <a href="${targetUrl}" class="card-open-link">Apri <span aria-hidden="true">→</span></a>
             </div>
           `;
           toolsGrid.appendChild(card);
@@ -1674,5 +1694,6 @@
 
     window.addEventListener('DOMContentLoaded', () => initData(false));
   </script>
+  <script src="./hub-tenant.bundle.js" defer></script>
 </body>
 </html>

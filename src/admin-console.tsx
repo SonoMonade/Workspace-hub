@@ -1,0 +1,968 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { createRoot } from 'react-dom/client';
+import { onAuthStateChanged, type User } from 'firebase/auth';
+import {
+  collection,
+  deleteDoc,
+  doc,
+  getDoc,
+  limit,
+  onSnapshot,
+  orderBy,
+  query,
+  serverTimestamp,
+  setDoc,
+  updateDoc,
+} from 'firebase/firestore';
+import {
+  auth,
+  createGoogleDocBrief,
+  createGoogleSheetReport,
+  db,
+  generateSafeId,
+  getWorkspaceAccessToken,
+  GOOGLE_INTEGRATIONS,
+  handleFirestoreError,
+  HUB_MODULES,
+  isSuperAdminEmail,
+  normalizeHexColor,
+  OperationType,
+  sendGmailEmail,
+  signInWithGoogle,
+  signOutAccount,
+  type ClientWorkspaceDoc,
+  type WorkspaceStatus,
+} from './firebase-client';
+
+interface ConfirmState {
+  title: string;
+  description: string;
+  details: string[];
+  confirmLabel: string;
+  destructive?: boolean;
+  onConfirm: () => Promise<void>;
+}
+
+const DEFAULT_FORM = {
+  clientName: '',
+  clientEmail: '',
+  workspaceTitle: '',
+  welcomeMessage: 'Benvenuto nel tuo spazio operativo personalizzato.',
+  brandPrimaryColor: '#B04A33',
+  brandSecondaryColor: '#1D5C6B',
+  enabledModules: ['lavagna', 'calendario', 'finanza'] as string[],
+  googleIntegrations: ['calendar', 'tasks', 'drive', 'gmail', 'sheets', 'docs'] as string[],
+  status: 'active' as WorkspaceStatus,
+  adminNotes: '',
+};
+
+const GoogleLogo = () => (
+  <svg viewBox="0 0 48 48" width="18" height="18" style={{ display: 'block' }}>
+    <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
+    <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" />
+    <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" />
+    <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" />
+  </svg>
+);
+
+class ErrorBoundary extends React.Component<
+  { children: React.ReactNode },
+  { hasError: boolean; message: string }
+> {
+  constructor(props: { children: React.ReactNode }) {
+    super(props);
+    this.state = { hasError: false, message: '' };
+  }
+  static getDerivedStateFromError(error: Error) {
+    return { hasError: true, message: error.message || 'Errore imprevisto' };
+  }
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="adm-gate-card">
+          <h2>Errore operativo</h2>
+          <p className="adm-muted" style={{ marginTop: 8 }}>{this.state.message}</p>
+          <button
+            type="button"
+            className="btn btn-primary"
+            style={{ marginTop: 16 }}
+            onClick={() => this.setState({ hasError: false, message: '' })}
+          >
+            Riprova
+          </button>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
+function AdminConsoleApp() {
+  const [user, setUser] = useState<User | null>(auth.currentUser);
+  const [authReady, setAuthReady] = useState(false);
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [checkingRole, setCheckingRole] = useState(true);
+  const [hasGoogleToken, setHasGoogleToken] = useState(Boolean(getWorkspaceAccessToken()));
+
+  const [workspaces, setWorkspaces] = useState<ClientWorkspaceDoc[]>([]);
+  const [loadingList, setLoadingList] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'all' | WorkspaceStatus>('all');
+
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [editingWsId, setEditingWsId] = useState<string | null>(null);
+  const [formState, setFormState] = useState(DEFAULT_FORM);
+  const [saving, setSaving] = useState(false);
+
+  const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string; link?: string; linkLabel?: string } | null>(null);
+  const [confirmState, setConfirmState] = useState<ConfirmState | null>(null);
+  const [confirmBusy, setConfirmBusy] = useState(false);
+
+  const notify = useCallback((text: string, type: 'ok' | 'err' = 'ok', link?: string, linkLabel?: string) => {
+    setFeedback({ type, text, link, linkLabel });
+  }, []);
+
+  useEffect(() => {
+    const unsub = onAuthStateChanged(auth, async (u) => {
+      setUser(u);
+      setAuthReady(true);
+      setHasGoogleToken(Boolean(getWorkspaceAccessToken()));
+      if (!u) {
+        setIsAdmin(false);
+        setCheckingRole(false);
+        setWorkspaces([]);
+        return;
+      }
+      setCheckingRole(true);
+      try {
+        if (isSuperAdminEmail(u.email) && u.emailVerified) {
+          setIsAdmin(true);
+        } else {
+          const snap = await getDoc(doc(db, 'admins', u.uid));
+          setIsAdmin(snap.exists());
+        }
+      } catch {
+        setIsAdmin(false);
+      } finally {
+        setCheckingRole(false);
+      }
+    });
+    return () => unsub();
+  }, []);
+
+  // Real-time listener on /workspaces (admin only, bounded with limit)
+  useEffect(() => {
+    if (!authReady || !user || !isAdmin) return;
+    setLoadingList(true);
+    const path = 'workspaces';
+    const q = query(collection(db, path), orderBy('updatedAt', 'desc'), limit(80));
+    const unsub = onSnapshot(
+      q,
+      (snap) => {
+        const rows: ClientWorkspaceDoc[] = snap.docs.map((d) => ({
+          id: d.id,
+          ...(d.data() as Omit<ClientWorkspaceDoc, 'id'>),
+        }));
+        setWorkspaces(rows);
+        setLoadingList(false);
+      },
+      (err) => {
+        setLoadingList(false);
+        try {
+          handleFirestoreError(err, OperationType.LIST, path);
+        } catch (wrapped) {
+          notify(wrapped instanceof Error ? wrapped.message : 'Errore lettura workspaces', 'err');
+        }
+      }
+    );
+    return () => unsub();
+  }, [authReady, isAdmin, notify, user]);
+
+  const handleSignIn = async () => {
+    setFeedback(null);
+    try {
+      const { accessToken } = await signInWithGoogle(true);
+      setHasGoogleToken(Boolean(accessToken));
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Accesso Google annullato', 'err');
+    }
+  };
+
+  const ensureGoogleTokenOrPrompt = async (): Promise<boolean> => {
+    if (getWorkspaceAccessToken()) return true;
+    try {
+      const { accessToken } = await signInWithGoogle(true);
+      setHasGoogleToken(Boolean(accessToken));
+      return Boolean(accessToken);
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Autorizzazione Google necessaria per questa azione', 'err');
+      return false;
+    }
+  };
+
+  const openCreateDrawer = (prefillSelf = false) => {
+    setEditingWsId(null);
+    if (prefillSelf && user) {
+      setFormState({
+        ...DEFAULT_FORM,
+        clientName: user.displayName || 'Amministratore',
+        clientEmail: (user.email || '').toLowerCase(),
+        workspaceTitle: 'Workspace Operativo Principale',
+        welcomeMessage: 'Lavagna operativa giornaliera e suite completa degli strumenti.',
+        enabledModules: HUB_MODULES.map((m) => m.id),
+      });
+    } else {
+      setFormState({ ...DEFAULT_FORM });
+    }
+    setDrawerOpen(true);
+  };
+
+  const openEditDrawer = (ws: ClientWorkspaceDoc) => {
+    setEditingWsId(ws.id);
+    setFormState({
+      clientName: ws.clientName,
+      clientEmail: ws.clientEmail,
+      workspaceTitle: ws.workspaceTitle,
+      welcomeMessage: ws.welcomeMessage || '',
+      brandPrimaryColor: ws.brandPrimaryColor || '#B04A33',
+      brandSecondaryColor: ws.brandSecondaryColor || '#1D5C6B',
+      enabledModules: Array.isArray(ws.enabledModules) ? [...ws.enabledModules] : ['lavagna'],
+      googleIntegrations: Array.isArray(ws.googleIntegrations) ? [...ws.googleIntegrations] : [],
+      status: ws.status || 'active',
+      adminNotes: ws.adminNotes || '',
+    });
+    setDrawerOpen(true);
+  };
+
+  const toggleModule = (modId: string) => {
+    setFormState((prev) => {
+      const exists = prev.enabledModules.includes(modId);
+      const next = exists
+        ? prev.enabledModules.filter((m) => m !== modId)
+        : [...prev.enabledModules, modId];
+      return { ...prev, enabledModules: next.slice(0, 12) };
+    });
+  };
+
+  const toggleGoogleIntegration = (intId: string) => {
+    setFormState((prev) => {
+      const exists = prev.googleIntegrations.includes(intId);
+      const next = exists
+        ? prev.googleIntegrations.filter((i) => i !== intId)
+        : [...prev.googleIntegrations, intId];
+      return { ...prev, googleIntegrations: next.slice(0, 6) };
+    });
+  };
+
+  const handleSaveWorkspace = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!user) return;
+    const clientName = formState.clientName.trim().slice(0, 120);
+    const clientEmail = formState.clientEmail.trim().toLowerCase().slice(0, 200);
+    const workspaceTitle = formState.workspaceTitle.trim().slice(0, 120);
+    if (!clientName || !clientEmail || !workspaceTitle) {
+      notify('Compila nome cliente, email e titolo workspace.', 'err');
+      return;
+    }
+
+    setSaving(true);
+    setFeedback(null);
+    const wsId = editingWsId || generateSafeId('ws');
+    const path = `workspaces/${wsId}`;
+    const cleanPayload = {
+      clientName,
+      clientEmail,
+      workspaceTitle,
+      welcomeMessage: formState.welcomeMessage.trim().slice(0, 320),
+      brandPrimaryColor: normalizeHexColor(formState.brandPrimaryColor, '#B04A33'),
+      brandSecondaryColor: normalizeHexColor(formState.brandSecondaryColor, '#1D5C6B'),
+      enabledModules: formState.enabledModules.length > 0 ? formState.enabledModules.slice(0, 12) : ['lavagna'],
+      googleIntegrations: formState.googleIntegrations.slice(0, 6),
+      status: formState.status,
+      adminNotes: formState.adminNotes.trim().slice(0, 1000),
+    };
+
+    try {
+      if (editingWsId) {
+        await updateDoc(doc(db, 'workspaces', wsId), {
+          ...cleanPayload,
+          updatedAt: serverTimestamp(),
+        });
+        notify(`Workspace "${workspaceTitle}" aggiornato.`);
+      } else {
+        await setDoc(doc(db, 'workspaces', wsId), {
+          ...cleanPayload,
+          ownerUid: user.uid,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+        notify(`Workspace "${workspaceTitle}" creato per ${clientEmail}.`);
+      }
+      setDrawerOpen(false);
+    } catch (err) {
+      try {
+        handleFirestoreError(err, editingWsId ? OperationType.UPDATE : OperationType.CREATE, path);
+      } catch (wrapped) {
+        notify(wrapped instanceof Error ? wrapped.message : 'Errore nel salvataggio workspace', 'err');
+      }
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleQuickStatusChange = async (ws: ClientWorkspaceDoc, nextStatus: WorkspaceStatus) => {
+    const path = `workspaces/${ws.id}`;
+    try {
+      await updateDoc(doc(db, 'workspaces', ws.id), {
+        status: nextStatus,
+        updatedAt: serverTimestamp(),
+      });
+      notify(
+        nextStatus === 'active'
+          ? `Accesso riattivato per ${ws.clientName}.`
+          : `Accesso sospeso istantaneamente per ${ws.clientName}.`
+      );
+    } catch (err) {
+      try {
+        handleFirestoreError(err, OperationType.UPDATE, path);
+      } catch (wrapped) {
+        notify(wrapped instanceof Error ? wrapped.message : 'Errore cambio stato', 'err');
+      }
+    }
+  };
+
+  const requestDeleteWorkspace = (ws: ClientWorkspaceDoc) => {
+    setConfirmState({
+      title: 'Eliminare questo profilo cliente?',
+      description: 'Il cliente perderà immediatamente accesso alla configurazione personalizzata.',
+      details: [`Cliente: ${ws.clientName}`, `Email: ${ws.clientEmail}`, `Workspace: ${ws.workspaceTitle}`],
+      confirmLabel: 'Elimina profilo',
+      destructive: true,
+      onConfirm: async () => {
+        const path = `workspaces/${ws.id}`;
+        try {
+          await deleteDoc(doc(db, 'workspaces', ws.id));
+          notify(`Profilo "${ws.workspaceTitle}" eliminato.`);
+        } catch (err) {
+          handleFirestoreError(err, OperationType.DELETE, path);
+        }
+      },
+    });
+  };
+
+  const buildClientUrl = (wsId: string, page: 'lavagna.html' | 'index.html' = 'lavagna.html') => {
+    const base = window.location.origin + window.location.pathname.replace(/\/[^/]*$/, '/');
+    return `${base}${page}?workspace=${encodeURIComponent(wsId)}`;
+  };
+
+  const handleCopyLink = async (ws: ClientWorkspaceDoc) => {
+    const url = buildClientUrl(ws.id, 'lavagna.html');
+    try {
+      await navigator.clipboard.writeText(url);
+      notify(`Link di accesso copiato per ${ws.clientName}.`);
+    } catch {
+      notify(`Link pronto: ${url}`);
+    }
+  };
+
+  const requestSendInviteEmail = async (ws: ClientWorkspaceDoc) => {
+    const ok = await ensureGoogleTokenOrPrompt();
+    if (!ok) return;
+    const boardUrl = buildClientUrl(ws.id, 'lavagna.html');
+    const hubUrl = buildClientUrl(ws.id, 'index.html');
+    const modLabels = ws.enabledModules
+      .map((id) => HUB_MODULES.find((m) => m.id === id)?.label || id)
+      .join(', ');
+    const subject = `Accesso al tuo spazio operativo — ${ws.workspaceTitle}`;
+    const body = [
+      `Ciao ${ws.clientName},`,
+      '',
+      ws.welcomeMessage || 'Il tuo spazio operativo personalizzato è pronto.',
+      '',
+      `Lavagna Operativa Giornaliera: ${boardUrl}`,
+      `Dashboard Hub completa: ${hubUrl}`,
+      '',
+      `Moduli abilitati per te: ${modLabels}`,
+      '',
+      `Accedi utilizzando il tuo account Google (${ws.clientEmail}).`,
+    ].join('\n');
+
+    setConfirmState({
+      title: 'Inviare invito di accesso via Gmail?',
+      description: 'Verrà spedita una email reale dal tuo account Gmail al cliente con il link diretto.',
+      details: [`Destinatario: ${ws.clientEmail}`, `Oggetto: ${subject}`, `Moduli: ${modLabels}`],
+      confirmLabel: 'Invia con Gmail',
+      onConfirm: async () => {
+        await sendGmailEmail(ws.clientEmail, subject, body);
+        notify(`Email di accesso inviata via Gmail a ${ws.clientEmail}.`);
+      },
+    });
+  };
+
+  const requestExportClientsSheet = async () => {
+    const ok = await ensureGoogleTokenOrPrompt();
+    if (!ok) return;
+    const todayStr = new Date().toISOString().slice(0, 10);
+    const title = `Registro Clienti Workspace Hub — ${todayStr}`;
+    setConfirmState({
+      title: 'Esportare registro clienti su Google Sheets?',
+      description: 'Verrà creato un nuovo foglio Google Sheets nel tuo Google Drive con tutti i clienti configurati.',
+      details: [`Titolo file: ${title}`, `Clienti inclusi: ${workspaces.length}`],
+      confirmLabel: 'Crea Google Sheet',
+      onConfirm: async () => {
+        const header = ['ID Workspace', 'Cliente', 'Email Accesso', 'Titolo Workspace', 'Stato', 'Moduli Attivi', 'Google Tools', 'Link Lavagna', 'Note Interne'];
+        const rows = [
+          header,
+          ...workspaces.map((w) => [
+            w.id,
+            w.clientName,
+            w.clientEmail,
+            w.workspaceTitle,
+            w.status,
+            w.enabledModules.join(', '),
+            w.googleIntegrations.join(', '),
+            buildClientUrl(w.id, 'lavagna.html'),
+            w.adminNotes || '',
+          ]),
+        ];
+        const res = await createGoogleSheetReport(title, 'Clienti', rows);
+        notify('Registro esportato su Google Sheets.', 'ok', res.spreadsheetUrl, 'Apri Google Sheet');
+      },
+    });
+  };
+
+  const requestCreateClientDocBrief = async (ws: ClientWorkspaceDoc) => {
+    const ok = await ensureGoogleTokenOrPrompt();
+    if (!ok) return;
+    const docTitle = `Scheda Consegna Workspace — ${ws.clientName}`;
+    const modList = ws.enabledModules
+      .map((id) => `- ${HUB_MODULES.find((m) => m.id === id)?.label || id}`)
+      .join('\n');
+    const googleList = ws.googleIntegrations
+      .map((id) => `- ${GOOGLE_INTEGRATIONS.find((g) => g.id === id)?.label || id}`)
+      .join('\n');
+    const content = [
+      `SCHEDA PRODOTTO PERSONALIZZATO: ${ws.workspaceTitle}`,
+      `Cliente: ${ws.clientName} (${ws.clientEmail})`,
+      `Stato accesso: ${ws.status.toUpperCase()}`,
+      '',
+      'MESSAGGIO DI BENVENUTO',
+      ws.welcomeMessage || '—',
+      '',
+      'LINK DI ACCESSO DEDICATI',
+      `Lavagna Operativa Giornaliera: ${buildClientUrl(ws.id, 'lavagna.html')}`,
+      `Hub Completo: ${buildClientUrl(ws.id, 'index.html')}`,
+      '',
+      'MODULI ABILITATI',
+      modList || '- Nessuno',
+      '',
+      'INTEGRAZIONI GOOGLE WORKSPACE',
+      googleList || '- Nessuna',
+      '',
+      'IDENTITÀ VISIVA',
+      `Colore Primario: ${ws.brandPrimaryColor} | Colore Secondario: ${ws.brandSecondaryColor}`,
+      '',
+      'NOTE OPERATIVE',
+      ws.adminNotes || 'Nessuna nota aggiuntiva.',
+    ].join('\n');
+
+    setConfirmState({
+      title: 'Creare scheda di consegna in Google Docs?',
+      description: 'Verrà generato un documento Google Docs pronto da condividere con il cliente.',
+      details: [`Titolo documento: ${docTitle}`, `Cliente: ${ws.clientName}`],
+      confirmLabel: 'Crea Google Doc',
+      onConfirm: async () => {
+        const res = await createGoogleDocBrief(docTitle, content);
+        notify(`Scheda creata in Google Docs per ${ws.clientName}.`, 'ok', res.documentUrl, 'Apri Google Doc');
+      },
+    });
+  };
+
+  const executeConfirm = async () => {
+    if (!confirmState) return;
+    setConfirmBusy(true);
+    try {
+      await confirmState.onConfirm();
+      setConfirmState(null);
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Operazione non riuscita', 'err');
+      setConfirmState(null);
+    } finally {
+      setConfirmBusy(false);
+    }
+  };
+
+  const filteredWorkspaces = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return workspaces.filter((ws) => {
+      if (statusFilter !== 'all' && ws.status !== statusFilter) return false;
+      if (!q) return true;
+      return (
+        ws.clientName.toLowerCase().includes(q) ||
+        ws.clientEmail.toLowerCase().includes(q) ||
+        ws.workspaceTitle.toLowerCase().includes(q)
+      );
+    });
+  }, [searchQuery, statusFilter, workspaces]);
+
+  const kpis = useMemo(() => {
+    const active = workspaces.filter((w) => w.status === 'active').length;
+    const suspended = workspaces.filter((w) => w.status === 'suspended').length;
+    const totalModules = workspaces.reduce((sum, w) => sum + (w.enabledModules?.length || 0), 0);
+    return { total: workspaces.length, active, suspended, totalModules };
+  }, [workspaces]);
+
+  const hasOwnWorkspace = useMemo(
+    () => Boolean(user?.email && workspaces.some((w) => w.clientEmail === user.email?.toLowerCase())),
+    [user, workspaces]
+  );
+
+  if (!authReady || checkingRole) {
+    return <div className="adm-gate-card"><p className="adm-muted">Verifica credenziali amministratore...</p></div>;
+  }
+
+  if (!user) {
+    return (
+      <div className="adm-gate-card">
+        <h1>Backend Gestione Clienti</h1>
+        <p className="adm-muted" style={{ marginTop: 8, marginBottom: 20 }}>
+          Area riservata al proprietario per creare spazi personalizzati, gestire accessi per email,
+          attivare moduli su misura e inviare inviti con Gmail, Google Sheets e Google Docs.
+        </p>
+        <button type="button" className="gsi-material-button" onClick={handleSignIn}>
+          <div className="gsi-material-button-content-wrapper">
+            <div className="gsi-material-button-icon"><GoogleLogo /></div>
+            <span className="gsi-material-button-contents">Accedi con Google come Amministratore</span>
+          </div>
+        </button>
+      </div>
+    );
+  }
+
+  if (!isAdmin) {
+    return (
+      <div className="adm-gate-card">
+        <h1>Accesso Riservato</h1>
+        <p className="adm-muted" style={{ marginTop: 8, marginBottom: 18 }}>
+          L’account <strong>{user.email}</strong> non dispone dei privilegi di amministrazione del backend.
+          Puoi comunque accedere al tuo spazio personale dalla Lavagna Operativa.
+        </p>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+          <a href="./lavagna.html" className="btn btn-primary">Apri la mia Lavagna</a>
+          <button type="button" className="btn" onClick={() => signOutAccount()}>Cambia account</button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="adm-shell">
+      <div className="section-header">
+        <div>
+          <h1>Backend & Distribuzione Clienti</h1>
+          <p>
+            Gestisci gli accessi personalizzati, scegli i moduli attivi e l’identità cromatica per ogni cliente.
+            Connesso come <strong>{user.email}</strong>.
+          </p>
+        </div>
+        <div className="adm-header-btns">
+          {!hasGoogleToken && (
+            <button type="button" className="btn btn-cloud" onClick={handleSignIn}>
+              Collega Gmail / Sheets / Docs
+            </button>
+          )}
+          <button type="button" className="btn" onClick={requestExportClientsSheet} disabled={workspaces.length === 0}>
+            Esporta Sheets
+          </button>
+          <button type="button" className="btn btn-primary" onClick={() => openCreateDrawer(false)}>
+            <span>+ Nuovo Cliente</span>
+          </button>
+        </div>
+      </div>
+
+      {feedback && (
+        <div className={`adm-banner ${feedback.type === 'err' ? 'is-err' : 'is-ok'}`} role="status">
+          <span>{feedback.text}</span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            {feedback.link && (
+              <a href={feedback.link} target="_blank" rel="noopener noreferrer" className="btn btn-mini">
+                {feedback.linkLabel || 'Apri'}
+              </a>
+            )}
+            <button type="button" className="btn btn-mini btn-ghost" onClick={() => setFeedback(null)}>
+              Chiudi
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* KPI Strip */}
+      <div className="adm-kpi-strip">
+        <div className="adm-kpi-cell">
+          <span className="adm-kpi-label">Clienti configurati</span>
+          <strong className="adm-kpi-val">{kpis.total}</strong>
+        </div>
+        <div className="adm-kpi-cell">
+          <span className="adm-kpi-label">Accessi attivi</span>
+          <strong className="adm-kpi-val is-secondary">{kpis.active}</strong>
+        </div>
+        <div className="adm-kpi-cell">
+          <span className="adm-kpi-label">Sospesi</span>
+          <strong className="adm-kpi-val is-primary">{kpis.suspended}</strong>
+        </div>
+        <div className="adm-kpi-cell">
+          <span className="adm-kpi-label">Moduli assegnati</span>
+          <strong className="adm-kpi-val">{kpis.totalModules}</strong>
+        </div>
+      </div>
+
+      {!hasOwnWorkspace && (
+        <div className="adm-quick-own">
+          <div>
+            <strong>Il tuo Workspace Operativo non è ancora registrato nel database</strong>
+            <p className="adm-muted">Crealo con un clic per usare subito la tua Lavagna Operativa Giornaliera sincronizzata in cloud.</p>
+          </div>
+          <button type="button" className="btn btn-primary" onClick={() => openCreateDrawer(true)}>
+            <span>Crea mio Workspace</span>
+          </button>
+        </div>
+      )}
+
+      {/* Search & Status Filter */}
+      <div className="workspace-toolbar" style={{ marginTop: 20 }}>
+        <div className="search-box">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" strokeWidth="2">
+            <circle cx="11" cy="11" r="8" />
+            <line x1="21" y1="21" x2="16.65" y2="16.65" />
+          </svg>
+          <input
+            type="search"
+            placeholder="Cerca per cliente, email o nome workspace..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+          />
+        </div>
+
+        <div className="filter-bar">
+          {(['all', 'active', 'suspended', 'archived'] as const).map((st) => (
+            <button
+              key={st}
+              type="button"
+              className={`chip ${statusFilter === st ? 'active' : ''}`}
+              onClick={() => setStatusFilter(st)}
+            >
+              {st === 'all' ? 'Tutti' : st === 'active' ? 'Attivi' : st === 'suspended' ? 'Sospesi' : 'Archiviati'}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Client Workspaces List */}
+      {loadingList ? (
+        <div className="adm-empty">Caricamento profili clienti...</div>
+      ) : filteredWorkspaces.length === 0 ? (
+        <div className="adm-empty">
+          <p>Nessun profilo cliente trovato.</p>
+          <button type="button" className="btn btn-primary" style={{ marginTop: 12 }} onClick={() => openCreateDrawer(false)}>
+            <span>+ Crea il primo profilo cliente</span>
+          </button>
+        </div>
+      ) : (
+        <div className="adm-table-wrap">
+          {filteredWorkspaces.map((ws) => (
+            <article key={ws.id} className="adm-client-row">
+              <div className="adm-client-main">
+                <div className="adm-swatch-pair" title={`Palette ${ws.brandPrimaryColor} / ${ws.brandSecondaryColor}`}>
+                  <span style={{ backgroundColor: ws.brandPrimaryColor }} />
+                  <span style={{ backgroundColor: ws.brandSecondaryColor }} />
+                </div>
+                <div className="adm-client-info">
+                  <div className="adm-client-head">
+                    <h3>{ws.workspaceTitle}</h3>
+                    <span className={`adm-status-text is-${ws.status}`}>
+                      {ws.status === 'active' ? 'Attivo' : ws.status === 'suspended' ? 'Sospeso' : 'Archiviato'}
+                    </span>
+                  </div>
+                  <div className="adm-meta-line">
+                    <span>{ws.clientName}</span>
+                    <span aria-hidden="true">·</span>
+                    <span>{ws.clientEmail}</span>
+                    <span aria-hidden="true">·</span>
+                    <span>{ws.enabledModules.length} moduli</span>
+                    <span aria-hidden="true">·</span>
+                    <span>{ws.googleIntegrations.length} app Google</span>
+                  </div>
+                  {ws.adminNotes && <p className="adm-note-preview">{ws.adminNotes}</p>}
+                </div>
+              </div>
+
+              <div className="adm-row-actions">
+                <a href={`./lavagna.html?workspace=${encodeURIComponent(ws.id)}`} className="btn btn-mini">
+                  Lavagna
+                </a>
+                <a href={`./index.html?workspace=${encodeURIComponent(ws.id)}`} className="btn btn-mini btn-ghost">
+                  Hub
+                </a>
+                <button type="button" className="btn btn-mini" onClick={() => handleCopyLink(ws)}>
+                  Copia Link
+                </button>
+                <button type="button" className="btn btn-mini btn-cloud" onClick={() => requestSendInviteEmail(ws)}>
+                  Invito Gmail
+                </button>
+                <button type="button" className="btn btn-mini btn-ghost" onClick={() => requestCreateClientDocBrief(ws)}>
+                  Scheda Docs
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-mini"
+                  onClick={() => handleQuickStatusChange(ws, ws.status === 'active' ? 'suspended' : 'active')}
+                >
+                  {ws.status === 'active' ? 'Sospendi' : 'Riattiva'}
+                </button>
+                <button type="button" className="btn btn-mini" onClick={() => openEditDrawer(ws)}>
+                  Personalizza
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-mini btn-ghost"
+                  style={{ color: 'var(--color-primary)' }}
+                  onClick={() => requestDeleteWorkspace(ws)}
+                >
+                  Elimina
+                </button>
+              </div>
+            </article>
+          ))}
+        </div>
+      )}
+
+      {/* Drawer: Create / Edit Client Workspace */}
+      {drawerOpen && (
+        <div
+          className="drawer-overlay open"
+          role="dialog"
+          aria-modal="true"
+          onClick={(e) => { if (e.target === e.currentTarget) setDrawerOpen(false); }}
+        >
+          <div className="side-sheet" style={{ maxWidth: 520 }}>
+            <div>
+              <div className="sheet-header">
+                <h2>{editingWsId ? 'Personalizza Profilo Cliente' : 'Nuovo Workspace Cliente'}</h2>
+                <button type="button" className="btn btn-mini" onClick={() => setDrawerOpen(false)}>
+                  Chiudi
+                </button>
+              </div>
+
+              <form onSubmit={handleSaveWorkspace}>
+                <div className="form-grid" style={{ marginTop: 0, marginBottom: 14 }}>
+                  <div className="form-group">
+                    <label htmlFor="admClientName">Nome Cliente / Studio</label>
+                    <input
+                      id="admClientName"
+                      type="text"
+                      className="form-control"
+                      maxLength={120}
+                      required
+                      placeholder="Es. Studio Bianchi"
+                      value={formState.clientName}
+                      onChange={(e) => setFormState((s) => ({ ...s, clientName: e.target.value }))}
+                    />
+                  </div>
+                  <div className="form-group">
+                    <label htmlFor="admClientEmail">Email Google di Accesso</label>
+                    <input
+                      id="admClientEmail"
+                      type="email"
+                      className="form-control"
+                      maxLength={200}
+                      required
+                      placeholder="cliente@gmail.com"
+                      value={formState.clientEmail}
+                      onChange={(e) => setFormState((s) => ({ ...s, clientEmail: e.target.value }))}
+                    />
+                  </div>
+                </div>
+
+                <div className="form-group">
+                  <label htmlFor="admWsTitle">Titolo Personalizzato del Prodotto</label>
+                  <input
+                    id="admWsTitle"
+                    type="text"
+                    className="form-control"
+                    maxLength={120}
+                    required
+                    placeholder="Es. Studio Bianchi — Desk Operativo"
+                    value={formState.workspaceTitle}
+                    onChange={(e) => setFormState((s) => ({ ...s, workspaceTitle: e.target.value }))}
+                  />
+                </div>
+
+                <div className="form-group">
+                  <label htmlFor="admWelcome">Messaggio di Benvenuto</label>
+                  <textarea
+                    id="admWelcome"
+                    className="form-control"
+                    rows={2}
+                    maxLength={320}
+                    value={formState.welcomeMessage}
+                    onChange={(e) => setFormState((s) => ({ ...s, welcomeMessage: e.target.value }))}
+                  />
+                </div>
+
+                <div className="form-grid" style={{ marginTop: 0, marginBottom: 14 }}>
+                  <div className="form-group">
+                    <label htmlFor="admColor1">Colore Primario (Accento)</label>
+                    <div className="adm-color-input">
+                      <input
+                        id="admColor1"
+                        type="color"
+                        value={formState.brandPrimaryColor}
+                        onChange={(e) => setFormState((s) => ({ ...s, brandPrimaryColor: e.target.value }))}
+                      />
+                      <input
+                        type="text"
+                        className="form-control"
+                        maxLength={7}
+                        value={formState.brandPrimaryColor}
+                        onChange={(e) => setFormState((s) => ({ ...s, brandPrimaryColor: e.target.value }))}
+                      />
+                    </div>
+                  </div>
+                  <div className="form-group">
+                    <label htmlFor="admColor2">Colore Secondario</label>
+                    <div className="adm-color-input">
+                      <input
+                        id="admColor2"
+                        type="color"
+                        value={formState.brandSecondaryColor}
+                        onChange={(e) => setFormState((s) => ({ ...s, brandSecondaryColor: e.target.value }))}
+                      />
+                      <input
+                        type="text"
+                        className="form-control"
+                        maxLength={7}
+                        value={formState.brandSecondaryColor}
+                        onChange={(e) => setFormState((s) => ({ ...s, brandSecondaryColor: e.target.value }))}
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="form-group">
+                  <label>Moduli Abilitati per questo Cliente ({formState.enabledModules.length})</label>
+                  <div className="adm-check-grid">
+                    {HUB_MODULES.map((mod) => {
+                      const active = formState.enabledModules.includes(mod.id);
+                      return (
+                        <label key={mod.id} className={`adm-check-item ${active ? 'is-checked' : ''}`}>
+                          <input
+                            type="checkbox"
+                            checked={active}
+                            onChange={() => toggleModule(mod.id)}
+                          />
+                          <span>{mod.label}</span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="form-group">
+                  <label>Integrazioni Google Workspace consentite</label>
+                  <div className="adm-check-grid is-compact">
+                    {GOOGLE_INTEGRATIONS.map((g) => {
+                      const active = formState.googleIntegrations.includes(g.id);
+                      return (
+                        <label key={g.id} className={`adm-check-item ${active ? 'is-checked' : ''}`}>
+                          <input
+                            type="checkbox"
+                            checked={active}
+                            onChange={() => toggleGoogleIntegration(g.id)}
+                          />
+                          <span>{g.label}</span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="form-group">
+                  <label htmlFor="admStatus">Stato Accesso</label>
+                  <select
+                    id="admStatus"
+                    className="form-control"
+                    value={formState.status}
+                    onChange={(e) => setFormState((s) => ({ ...s, status: e.target.value as WorkspaceStatus }))}
+                  >
+                    <option value="active">Attivo (accesso consentito)</option>
+                    <option value="suspended">Sospeso (accesso bloccato)</option>
+                    <option value="archived">Archiviato</option>
+                  </select>
+                </div>
+
+                <div className="form-group">
+                  <label htmlFor="admNotes">Note Interne (visibili solo a te)</label>
+                  <textarea
+                    id="admNotes"
+                    className="form-control"
+                    rows={2}
+                    maxLength={1000}
+                    placeholder="Piano concordato, richieste del cliente, scadenza..."
+                    value={formState.adminNotes}
+                    onChange={(e) => setFormState((s) => ({ ...s, adminNotes: e.target.value }))}
+                  />
+                </div>
+
+                <button type="submit" className="btn btn-primary" style={{ width: '100%' }} disabled={saving}>
+                  <span>{saving ? 'Salvataggio...' : editingWsId ? 'Salva Modifiche' : 'Crea Workspace Personalizzato'}</span>
+                </button>
+              </form>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Confirmation Modal */}
+      {confirmState && (
+        <div
+          className="adm-modal-overlay"
+          role="dialog"
+          aria-modal="true"
+          onClick={(e) => { if (e.target === e.currentTarget && !confirmBusy) setConfirmState(null); }}
+        >
+          <div className="adm-modal-card">
+            <h3>{confirmState.title}</h3>
+            <p className="adm-muted" style={{ marginTop: 6, marginBottom: 14 }}>{confirmState.description}</p>
+            <ul className="adm-modal-details">
+              {confirmState.details.map((d, idx) => <li key={idx}>{d}</li>)}
+            </ul>
+            <div className="adm-modal-actions">
+              <button type="button" className="btn btn-ghost" onClick={() => setConfirmState(null)} disabled={confirmBusy}>
+                Annulla
+              </button>
+              <button type="button" className="btn btn-primary" onClick={executeConfirm} disabled={confirmBusy}>
+                <span>{confirmBusy ? 'Operazione in corso...' : confirmState.confirmLabel}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function mount() {
+  const el = document.getElementById('adminConsoleRoot');
+  if (!el) return;
+  createRoot(el).render(
+    <ErrorBoundary>
+      <AdminConsoleApp />
+    </ErrorBoundary>
+  );
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', mount);
+} else {
+  mount();
+}

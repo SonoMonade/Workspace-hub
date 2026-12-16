@@ -1,0 +1,208 @@
+{
+  "entities": {
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Authorized administrator account able to manage client workspaces.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 200
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "displayName", "createdAt"]
+    },
+    "ClientWorkspace": {
+      "title": "ClientWorkspace",
+      "description": "Personalized workspace configuration assigned by the owner to a specific client email.",
+      "type": "object",
+      "properties": {
+        "clientName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "clientEmail": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 200
+        },
+        "workspaceTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "welcomeMessage": {
+          "type": "string",
+          "maxLength": 320
+        },
+        "brandPrimaryColor": {
+          "type": "string",
+          "maxLength": 16,
+          "pattern": "^#[0-9a-fA-F]{6}$"
+        },
+        "brandSecondaryColor": {
+          "type": "string",
+          "maxLength": 16,
+          "pattern": "^#[0-9a-fA-F]{6}$"
+        },
+        "enabledModules": {
+          "type": "array",
+          "description": "Bounded allowlist of up to 12 enabled hub module IDs."
+        },
+        "googleIntegrations": {
+          "type": "array",
+          "description": "Bounded allowlist of up to 6 enabled Google Workspace connectors."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "suspended", "archived"]
+        },
+        "adminNotes": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "ownerUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "clientName",
+        "clientEmail",
+        "workspaceTitle",
+        "welcomeMessage",
+        "brandPrimaryColor",
+        "brandSecondaryColor",
+        "enabledModules",
+        "googleIntegrations",
+        "status",
+        "adminNotes",
+        "ownerUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "BoardItem": {
+      "title": "BoardItem",
+      "description": "Daily operational board task, scheduled event, or reminder belonging to a workspace.",
+      "type": "object",
+      "properties": {
+        "workspaceId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["task", "event", "reminder"]
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 180
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 1200
+        },
+        "dateIso": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "startTime": {
+          "type": "string",
+          "maxLength": 5
+        },
+        "endTime": {
+          "type": "string",
+          "maxLength": 5
+        },
+        "status": {
+          "type": "string",
+          "enum": ["todo", "doing", "done"]
+        },
+        "priority": {
+          "type": "string",
+          "enum": ["low", "medium", "high"]
+        },
+        "area": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "sourceRef": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "createdByUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "workspaceId",
+        "kind",
+        "title",
+        "notes",
+        "dateIso",
+        "startTime",
+        "endTime",
+        "status",
+        "priority",
+        "area",
+        "sourceRef",
+        "createdByUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Authorized admin users managed by the super administrator."
+    },
+    "/workspaces/{workspaceId}": {
+      "schema": { "$ref": "#/entities/ClientWorkspace" },
+      "description": "Personalized client workspace profiles with module permissions and branding."
+    },
+    "/workspaces/{workspaceId}/boardItems/{itemId}": {
+      "schema": { "$ref": "#/entities/BoardItem" },
+      "description": "Operational daily board tasks, events, and reminders scoped to a client workspace."
+    }
+  }
+}
