@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import {
@@ -60,16 +60,24 @@ interface GTaskLiteItem {
   dueIso: string;
 }
 
+interface DueBillSignal {
+  id: string;
+  fornitore: string;
+  importo: number;
+  scadenza: string;
+}
+
 interface ConfirmModalState {
   title: string;
   description: string;
   details: string[];
   confirmLabel: string;
-  onConfirm: () => Promise<void>;
+  editableRecipient?: boolean;
+  onConfirm: (recipientOverride?: string) => Promise<void>;
 }
 
 const GoogleLogo = () => (
-  <svg viewBox="0 0 48 48" width="18" height="18" style={{ display: 'block' }}>
+  <svg viewBox="0 0 48 48" width="16" height="16" style={{ display: 'block', flexShrink: 0 }}>
     <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
     <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" />
     <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" />
@@ -105,6 +113,28 @@ const IconMail = () => (
   </svg>
 );
 
+const IconShare = () => (
+  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8" />
+    <polyline points="16 6 12 2 8 6" />
+    <line x1="12" y1="2" x2="12" y2="15" />
+  </svg>
+);
+
+const IconSliders = () => (
+  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <line x1="4" y1="21" x2="4" y2="14" />
+    <line x1="4" y1="10" x2="4" y2="3" />
+    <line x1="12" y1="21" x2="12" y2="12" />
+    <line x1="12" y1="8" x2="12" y2="3" />
+    <line x1="20" y1="21" x2="20" y2="16" />
+    <line x1="20" y1="12" x2="20" y2="3" />
+    <line x1="1" y1="14" x2="7" y2="14" />
+    <line x1="9" y1="8" x2="15" y2="8" />
+    <line x1="17" y1="16" x2="23" y2="16" />
+  </svg>
+);
+
 const STATUS_LABELS: Record<BoardItemStatus, string> = {
   todo: 'Da fare',
   doing: 'In corso',
@@ -116,6 +146,51 @@ const PRIORITY_LABELS: Record<BoardItemPriority, string> = {
   medium: 'Normale',
   high: 'Alta',
 };
+
+function parseSmartCaptureInput(raw: string, fallbackKind: BoardItemKind, fallbackStart: string, fallbackEnd: string) {
+  let text = raw.trim();
+  let kind: BoardItemKind = fallbackKind;
+  let startTime = fallbackKind === 'event' ? fallbackStart : '';
+  let endTime = fallbackKind === 'event' ? fallbackEnd : '';
+
+  const timeMatch = text.match(/\b([01]?\d|2[0-3])[:.]([0-5]\d)\b/);
+  if (timeMatch) {
+    const hh = String(timeMatch[1]).padStart(2, '0');
+    const mm = timeMatch[2];
+    const endHh = String((parseInt(hh, 10) + 1) % 24).padStart(2, '0');
+    kind = 'event';
+    startTime = `${hh}:${mm}`;
+    endTime = `${endHh}:${mm}`;
+    text = text.replace(timeMatch[0], '').replace(/\s+/g, ' ').trim();
+  }
+
+  return {
+    title: text || raw.trim(),
+    kind,
+    startTime,
+    endTime,
+  };
+}
+
+function readLocalDueBills(selectedDate: string): DueBillSignal[] {
+  try {
+    const raw = localStorage.getItem('ws_module_finanza');
+    if (!raw) return [];
+    const data = JSON.parse(raw);
+    if (!Array.isArray(data?.bollette)) return [];
+    return data.bollette
+      .filter((b: { pagata?: boolean; scadenza?: string }) => !b.pagata && b.scadenza && b.scadenza <= addDaysIso(selectedDate, 3))
+      .slice(0, 4)
+      .map((b: { id: string | number; fornitore: string; importo: number; scadenza: string }) => ({
+        id: String(b.id),
+        fornitore: b.fornitore || 'Utenza',
+        importo: Number(b.importo) || 0,
+        scadenza: b.scadenza,
+      }));
+  } catch {
+    return [];
+  }
+}
 
 class BoardErrorBoundary extends React.Component<
   { children: React.ReactNode },
@@ -165,15 +240,22 @@ function LavagnaOperativaApp() {
   const [taskStatusFilter, setTaskStatusFilter] = useState<'all' | BoardItemStatus>('all');
   const [searchTerm, setSearchTerm] = useState('');
 
-  // Quick capture form
+  // Progressive disclosure quick capture
+  const captureInputRef = useRef<HTMLInputElement | null>(null);
+  const [capturePulse, setCapturePulse] = useState(false);
   const [capKind, setCapKind] = useState<BoardItemKind>('task');
   const [capTitle, setCapTitle] = useState('');
+  const [capDetailsOpen, setCapDetailsOpen] = useState(false);
   const [capStart, setCapStart] = useState('09:30');
   const [capEnd, setCapEnd] = useState('10:30');
   const [capPriority, setCapPriority] = useState<BoardItemPriority>('medium');
   const [capArea, setCapArea] = useState('Operativo');
   const [capNotes, setCapNotes] = useState('');
   const [capSaving, setCapSaving] = useState(false);
+
+  // Unified Export / Share menu
+  const [shareMenuOpen, setShareMenuOpen] = useState(false);
+  const shareMenuRef = useRef<HTMLDivElement | null>(null);
 
   // Edit drawer
   const [editingItem, setEditingItem] = useState<BoardItemDoc | null>(null);
@@ -187,7 +269,7 @@ function LavagnaOperativaApp() {
   const [editArea, setEditArea] = useState('');
   const [editNotes, setEditNotes] = useState('');
 
-  // Live Google Workspace data (never mocked)
+  // Live Google Workspace feeds
   const [gcalEvents, setGcalEvents] = useState<GCalLiteEvent[]>([]);
   const [gtasks, setGtasks] = useState<GTaskLiteItem[]>([]);
   const [gmailMsgs, setGmailMsgs] = useState<GmailSummaryItem[]>([]);
@@ -196,10 +278,22 @@ function LavagnaOperativaApp() {
 
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string; link?: string; linkLabel?: string } | null>(null);
   const [confirmModal, setConfirmModal] = useState<ConfirmModalState | null>(null);
+  const [confirmRecipientInput, setConfirmRecipientInput] = useState('');
   const [confirmBusy, setConfirmBusy] = useState(false);
 
   const notify = useCallback((text: string, type: 'ok' | 'err' = 'ok', link?: string, linkLabel?: string) => {
     setFeedback({ type, text, link, linkLabel });
+  }, []);
+
+  // Close export dropdown on outside click
+  useEffect(() => {
+    const onDocClick = (e: MouseEvent) => {
+      if (shareMenuRef.current && !shareMenuRef.current.contains(e.target as Node)) {
+        setShareMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onDocClick);
+    return () => document.removeEventListener('mousedown', onDocClick);
   }, []);
 
   // Auth + Workspace resolution
@@ -426,7 +520,7 @@ function LavagnaOperativaApp() {
       const m = err instanceof Error ? err.message : '';
       if (m === 'TOKEN_EXPIRED' || m === 'TOKEN_MISSING') {
         setHasGoogleToken(false);
-        notify('Sessione Google scaduta: ricollega Google Workspace per aggiornare i feed.', 'err');
+        notify('Sessione Google scaduta: ricollega Google per aggiornare i feed.', 'err');
       }
     } finally {
       setGLoading(false);
@@ -445,7 +539,7 @@ function LavagnaOperativaApp() {
       const { accessToken } = await signInWithGoogle(true);
       setHasGoogleToken(Boolean(accessToken));
       if (accessToken) {
-        notify('Google Workspace connesso (Calendar, Tasks, Gmail, Sheets, Docs).');
+        notify('Account Google collegato e sincronizzato.');
       }
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Accesso Google annullato', 'err');
@@ -462,6 +556,15 @@ function LavagnaOperativaApp() {
       notify(err instanceof Error ? err.message : 'Autorizzazione Google necessaria', 'err');
       return false;
     }
+  };
+
+  const focusQuickCapture = (kind: BoardItemKind) => {
+    setCapKind(kind);
+    if (kind === 'event') setCapDetailsOpen(true);
+    setCapturePulse(true);
+    setTimeout(() => setCapturePulse(false), 600);
+    captureInputRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    setTimeout(() => captureInputRef.current?.focus(), 140);
   };
 
   const createPersonalAdminWorkspace = async () => {
@@ -545,44 +648,36 @@ function LavagnaOperativaApp() {
     e.preventDefault();
     if (!capTitle.trim()) return;
     setCapSaving(true);
+    const parsed = parseSmartCaptureInput(capTitle, capKind, capStart, capEnd);
     await createBoardItem({
-      kind: capKind,
-      title: capTitle,
+      kind: parsed.kind,
+      title: parsed.title,
       notes: capNotes,
       dateIso: selectedDate,
-      startTime: capKind === 'event' ? capStart : '',
-      endTime: capKind === 'event' ? capEnd : '',
+      startTime: parsed.startTime,
+      endTime: parsed.endTime,
       priority: capPriority,
       area: capArea,
     });
     setCapTitle('');
     setCapNotes('');
+    setCapPriority('medium');
     setCapSaving(false);
     notify(
-      capKind === 'event'
-        ? 'Evento aggiunto alla giornata.'
-        : capKind === 'reminder'
+      parsed.kind === 'event'
+        ? `Evento aggiunto${parsed.startTime ? ' alle ' + parsed.startTime : ''}.`
+        : parsed.kind === 'reminder'
         ? 'Promemoria fissato sulla lavagna.'
         : 'Task aggiunta alla lavagna.'
     );
   };
 
-  const cycleItemStatus = async (item: BoardItemDoc) => {
+  const setItemStatus = async (item: BoardItemDoc, nextStatus: BoardItemStatus) => {
     if (!activeWorkspace) return;
-    const next: BoardItemStatus =
-      item.kind === 'task'
-        ? item.status === 'todo'
-          ? 'doing'
-          : item.status === 'doing'
-          ? 'done'
-          : 'todo'
-        : item.status === 'done'
-        ? 'todo'
-        : 'done';
     const path = `workspaces/${activeWorkspace.id}/boardItems/${item.id}`;
     try {
       await updateDoc(doc(db, 'workspaces', activeWorkspace.id, 'boardItems', item.id), {
-        status: next,
+        status: nextStatus,
         updatedAt: serverTimestamp(),
       });
     } catch (err) {
@@ -590,6 +685,25 @@ function LavagnaOperativaApp() {
         handleFirestoreError(err, OperationType.UPDATE, path);
       } catch (wrapped) {
         notify(wrapped instanceof Error ? wrapped.message : 'Errore aggiornamento stato', 'err');
+      }
+    }
+  };
+
+  const postponeItemOneDay = async (item: BoardItemDoc) => {
+    if (!activeWorkspace) return;
+    const nextIso = addDaysIso(item.dateIso || selectedDate, 1);
+    const path = `workspaces/${activeWorkspace.id}/boardItems/${item.id}`;
+    try {
+      await updateDoc(doc(db, 'workspaces', activeWorkspace.id, 'boardItems', item.id), {
+        dateIso: nextIso,
+        updatedAt: serverTimestamp(),
+      });
+      notify(`"${item.title}" spostato al ${nextIso}.`);
+    } catch (err) {
+      try {
+        handleFirestoreError(err, OperationType.UPDATE, path);
+      } catch (wrapped) {
+        notify(wrapped instanceof Error ? wrapped.message : 'Errore spostamento data', 'err');
       }
     }
   };
@@ -698,6 +812,12 @@ function LavagnaOperativaApp() {
     [items, matchesSearch, selectedDate]
   );
 
+  const localDueBills = useMemo(() => {
+    const bills = readLocalDueBills(selectedDate);
+    const existingRefs = new Set(items.map((i) => i.sourceRef));
+    return bills.filter((b) => !existingRefs.has(`fin_bill_${b.id}`));
+  }, [items, selectedDate]);
+
   const allDayItems = useMemo(
     () => items.filter((i) => i.dateIso === selectedDate),
     [items, selectedDate]
@@ -706,16 +826,18 @@ function LavagnaOperativaApp() {
   const stats = useMemo(() => {
     const total = allDayItems.length;
     const done = allDayItems.filter((i) => i.status === 'done').length;
+    const doing = allDayItems.filter((i) => i.kind === 'task' && i.status === 'doing').length;
     const openTasks = allDayItems.filter((i) => i.kind === 'task' && i.status !== 'done').length;
     const eventsCount = allDayItems.filter((i) => i.kind === 'event').length;
     const remindersCount = dayReminders.filter((i) => i.status !== 'done').length;
     const pct = total > 0 ? Math.round((done / total) * 100) : 0;
-    return { total, done, openTasks, eventsCount, remindersCount, pct };
+    return { total, done, doing, openTasks, eventsCount, remindersCount, pct };
   }, [allDayItems, dayReminders]);
 
   // --- GOOGLE SHEETS / DOCS / GMAIL ACTIONS (ALL WITH EXPLICIT CONFIRMATION) ---
 
   const requestExportBoardToSheets = async () => {
+    setShareMenuOpen(false);
     const ok = await ensureGoogleToken();
     if (!ok) return;
     const title = `Lavagna Operativa ${selectedDate} — ${activeWorkspace?.workspaceTitle || 'Workspace'}`;
@@ -745,6 +867,7 @@ function LavagnaOperativaApp() {
   };
 
   const requestCreateDailyDocBrief = async () => {
+    setShareMenuOpen(false);
     const ok = await ensureGoogleToken();
     if (!ok) return;
     const title = `Briefing Operativo ${selectedDate} — ${activeWorkspace?.workspaceTitle || 'Workspace'}`;
@@ -784,13 +907,11 @@ function LavagnaOperativaApp() {
   };
 
   const requestSendDailyGmail = async () => {
+    setShareMenuOpen(false);
     const ok = await ensureGoogleToken();
     if (!ok) return;
-    const targetEmail = (gmailRecipient || user?.email || '').trim();
-    if (!targetEmail) {
-      notify('Inserisci un indirizzo email destinatario valido.', 'err');
-      return;
-    }
+    const defaultTarget = (gmailRecipient || user?.email || '').trim();
+    setConfirmRecipientInput(defaultTarget);
     const subject = `Riepilogo Lavagna Operativa — ${selectedDate}`;
     const body = [
       `Riepilogo operativo del ${formatItalianDate(selectedDate)}`,
@@ -811,12 +932,16 @@ function LavagnaOperativaApp() {
 
     setConfirmModal({
       title: 'Inviare riepilogo giornaliero via Gmail?',
-      description: 'Verrà spedita una email reale dal tuo account Gmail con il riepilogo della lavagna.',
-      details: [`Destinatario: ${targetEmail}`, `Oggetto: ${subject}`],
+      description: 'Verifica il destinatario prima di spedire la email reale dal tuo account Gmail.',
+      details: [`Oggetto: ${subject}`, `Elementi riepilogati: ${allDayItems.length}`],
       confirmLabel: 'Invia con Gmail',
-      onConfirm: async () => {
-        await sendGmailEmail(targetEmail, subject, body);
-        notify(`Riepilogo giornaliero inviato via Gmail a ${targetEmail}.`);
+      editableRecipient: true,
+      onConfirm: async (recipientOverride) => {
+        const to = (recipientOverride || defaultTarget).trim();
+        if (!to) throw new Error('Inserisci un indirizzo email valido.');
+        setGmailRecipient(to);
+        await sendGmailEmail(to, subject, body);
+        notify(`Riepilogo giornaliero inviato via Gmail a ${to}.`);
       },
     });
   };
@@ -825,7 +950,7 @@ function LavagnaOperativaApp() {
     if (!confirmModal) return;
     setConfirmBusy(true);
     try {
-      await confirmModal.onConfirm();
+      await confirmModal.onConfirm(confirmModal.editableRecipient ? confirmRecipientInput : undefined);
       setConfirmModal(null);
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Operazione non riuscita', 'err');
@@ -895,6 +1020,8 @@ function LavagnaOperativaApp() {
       </div>
     );
   }
+
+  const hasExtraDetails = capKind === 'event' || capPriority !== 'medium' || capArea !== 'Operativo' || capNotes.trim().length > 0;
 
   return (
     <div className="lav-shell">
@@ -969,7 +1096,7 @@ function LavagnaOperativaApp() {
             <strong className="lav-kpi-num is-secondary">{stats.eventsCount}</strong>
           </div>
           <div>
-            <span className="lav-kpi-label">Task aperte</span>
+            <span className="lav-kpi-label">Task aperte{stats.doing > 0 ? ` (${stats.doing} in corso)` : ''}</span>
             <strong className="lav-kpi-num">{stats.openTasks}</strong>
           </div>
           <div>
@@ -977,7 +1104,7 @@ function LavagnaOperativaApp() {
             <strong className="lav-kpi-num is-primary">{stats.remindersCount}</strong>
           </div>
           <div>
-            <span className="lav-kpi-label">Avanzamento</span>
+            <span className="lav-kpi-label">Avanzamento ({stats.done}/{stats.total})</span>
             <strong className="lav-kpi-num">{stats.pct}%</strong>
           </div>
         </div>
@@ -1002,8 +1129,8 @@ function LavagnaOperativaApp() {
         </div>
       )}
 
-      {/* Quick Capture Bar */}
-      <form className="lav-capture-card" onSubmit={handleQuickCapture}>
+      {/* PROGRESSIVE DISCLOSURE QUICK CAPTURE (1-LINE DEFAULT) */}
+      <form className={`lav-capture-card ${capturePulse ? 'is-focused-pulse' : ''}`} onSubmit={handleQuickCapture}>
         <div className="lav-capture-row">
           <div className="lav-kind-switch" role="group" aria-label="Tipologia elemento">
             <button
@@ -1030,56 +1157,94 @@ function LavagnaOperativaApp() {
           </div>
 
           <input
+            ref={captureInputRef}
             type="text"
             className="form-control lav-cap-title"
             maxLength={180}
             required
             placeholder={
               capKind === 'event'
-                ? 'Nuovo appuntamento o riunione...'
+                ? 'Es. 15:30 Call cliente oppure titolo appuntamento...'
                 : capKind === 'reminder'
-                ? 'Promemoria rapido o scadenza da non dimenticare...'
-                : 'Nuova task operativa da completare oggi...'
+                ? 'Promemoria rapido da tenere in vista oggi...'
+                : 'Scrivi una task (o "11:00 Riunione" per creare un evento)...'
             }
             value={capTitle}
             onChange={(e) => setCapTitle(e.target.value)}
           />
 
-          {capKind === 'event' && (
-            <div className="lav-time-pair">
-              <input type="time" className="form-control" value={capStart} onChange={(e) => setCapStart(e.target.value)} aria-label="Ora inizio" />
-              <input type="time" className="form-control" value={capEnd} onChange={(e) => setCapEnd(e.target.value)} aria-label="Ora fine" />
-            </div>
-          )}
-
-          <select
-            className="form-control lav-cap-select"
-            value={capPriority}
-            onChange={(e) => setCapPriority(e.target.value as BoardItemPriority)}
-            aria-label="Priorità"
+          <button
+            type="button"
+            className={`btn btn-ghost lav-details-toggle ${capDetailsOpen || hasExtraDetails ? 'is-active' : ''}`}
+            onClick={() => setCapDetailsOpen((v) => !v)}
+            aria-expanded={capDetailsOpen}
+            title="Imposta orario, priorità, area o note"
           >
-            <option value="medium">Priorità Normale</option>
-            <option value="high">Priorità Alta</option>
-            <option value="low">Priorità Bassa</option>
-          </select>
-
-          <input
-            type="text"
-            className="form-control lav-cap-area"
-            maxLength={60}
-            placeholder="Area"
-            value={capArea}
-            onChange={(e) => setCapArea(e.target.value)}
-            aria-label="Area operativa"
-          />
+            <IconSliders />
+            <span>Dettagli</span>
+          </button>
 
           <button type="submit" className="btn btn-primary" disabled={capSaving}>
             <span>+ Aggiungi</span>
           </button>
         </div>
+
+        {capDetailsOpen && (
+          <div className="lav-capture-details">
+            {capKind === 'event' && (
+              <div className="lav-detail-group">
+                <label htmlFor="capStart">Orario</label>
+                <div className="lav-time-pair">
+                  <input id="capStart" type="time" className="form-control" value={capStart} onChange={(e) => setCapStart(e.target.value)} aria-label="Ora inizio" />
+                  <input type="time" className="form-control" value={capEnd} onChange={(e) => setCapEnd(e.target.value)} aria-label="Ora fine" />
+                </div>
+              </div>
+            )}
+
+            <div className="lav-detail-group">
+              <label htmlFor="capPrio">Priorità</label>
+              <select
+                id="capPrio"
+                className="form-control"
+                value={capPriority}
+                onChange={(e) => setCapPriority(e.target.value as BoardItemPriority)}
+              >
+                <option value="medium">Normale</option>
+                <option value="high">Alta</option>
+                <option value="low">Bassa</option>
+              </select>
+            </div>
+
+            <div className="lav-detail-group">
+              <label htmlFor="capArea">Area</label>
+              <input
+                id="capArea"
+                type="text"
+                className="form-control"
+                maxLength={60}
+                placeholder="Es. Clienti, Casa..."
+                value={capArea}
+                onChange={(e) => setCapArea(e.target.value)}
+              />
+            </div>
+
+            <div className="lav-detail-group is-wide">
+              <label htmlFor="capNotes">Note / Link</label>
+              <input
+                id="capNotes"
+                type="text"
+                className="form-control"
+                maxLength={1200}
+                placeholder="Dettaglio rapido o link documento..."
+                value={capNotes}
+                onChange={(e) => setCapNotes(e.target.value)}
+              />
+            </div>
+          </div>
+        )}
       </form>
 
-      {/* Toolbar: Search + Google Workspace Daily Exports (Sheets, Docs, Gmail) */}
+      {/* CLEAN TOOLBAR: Search + Single Google Status Control + Unified Export/Send Menu */}
       <div className="lav-tools-strip">
         <div className="search-box" style={{ maxWidth: 300 }}>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" strokeWidth="2">
@@ -1096,42 +1261,66 @@ function LavagnaOperativaApp() {
 
         <div className="lav-google-actions">
           {!hasGoogleToken ? (
-            <button type="button" className="btn btn-cloud btn-mini" onClick={handleGoogleSignIn}>
-              Collega Google (Calendar · Tasks · Gmail · Sheets · Docs)
+            <button type="button" className="btn btn-cloud" onClick={handleGoogleSignIn}>
+              <GoogleLogo />
+              <span>Connetti Google</span>
             </button>
           ) : (
-            <>
+            <button
+              type="button"
+              className="btn"
+              onClick={() => loadGoogleLiveFeeds(selectedDate)}
+              disabled={gLoading}
+              title="Aggiorna eventi Calendar, Google Tasks e Gmail"
+            >
+              <GoogleLogo />
+              <span>{gLoading ? 'Sincronizzazione...' : 'Google connesso · Aggiorna'}</span>
+            </button>
+          )}
+
+          {(allowedGoogle.has('sheets') || allowedGoogle.has('docs') || allowedGoogle.has('gmail')) && (
+            <div className="lav-dropdown-wrap" ref={shareMenuRef}>
               <button
                 type="button"
-                className="btn btn-mini"
-                onClick={() => loadGoogleLiveFeeds(selectedDate)}
-                disabled={gLoading}
+                className="btn btn-cloud"
+                onClick={() => setShareMenuOpen((v) => !v)}
+                aria-expanded={shareMenuOpen}
+                aria-haspopup="menu"
               >
-                {gLoading ? 'Aggiornamento...' : 'Aggiorna Google'}
+                <IconShare />
+                <span>Esporta / Invia ▾</span>
               </button>
-              {allowedGoogle.has('sheets') && (
-                <button type="button" className="btn btn-mini" onClick={requestExportBoardToSheets}>
-                  Esporta Sheets
-                </button>
+
+              {shareMenuOpen && (
+                <div className="lav-dropdown-menu" role="menu">
+                  {allowedGoogle.has('sheets') && (
+                    <button type="button" role="menuitem" className="lav-dropdown-item" onClick={requestExportBoardToSheets}>
+                      <strong>Esporta su Google Sheets</strong>
+                      <span>Crea un foglio tabellare della giornata</span>
+                    </button>
+                  )}
+                  {allowedGoogle.has('docs') && (
+                    <button type="button" role="menuitem" className="lav-dropdown-item" onClick={requestCreateDailyDocBrief}>
+                      <strong>Genera verbale in Google Docs</strong>
+                      <span>Documento pronto per report o condivisione</span>
+                    </button>
+                  )}
+                  {allowedGoogle.has('gmail') && (
+                    <button type="button" role="menuitem" className="lav-dropdown-item" onClick={requestSendDailyGmail}>
+                      <strong>Invia riepilogo via Gmail</strong>
+                      <span>Spedisci la sintesi del giorno via email</span>
+                    </button>
+                  )}
+                </div>
               )}
-              {allowedGoogle.has('docs') && (
-                <button type="button" className="btn btn-mini" onClick={requestCreateDailyDocBrief}>
-                  Verbale Docs
-                </button>
-              )}
-              {allowedGoogle.has('gmail') && (
-                <button type="button" className="btn btn-mini btn-cloud" onClick={requestSendDailyGmail}>
-                  Invia Gmail
-                </button>
-              )}
-            </>
+            </div>
           )}
         </div>
       </div>
 
       {/* 3-COLUMN VISUAL OPERATIONAL BOARD */}
       <div className="lav-board-grid">
-        {/* COLUMN 1: TIMELINE EVENTI */}
+        {/* COLUMN 1: AGENDA EVENTI */}
         <section className="lav-col" aria-label="Eventi del giorno">
           <div className="lav-col-header">
             <div className="lav-col-title-wrap">
@@ -1142,39 +1331,61 @@ function LavagnaOperativaApp() {
           </div>
 
           {itemsLoading ? (
-            <div className="lav-empty">Caricamento eventi...</div>
+            <div className="lav-empty-static">Caricamento eventi...</div>
           ) : dayEvents.length === 0 && gcalEvents.length === 0 ? (
-            <div className="lav-empty">Nessun evento orario per questa giornata.</div>
+            <button type="button" className="lav-empty-action" onClick={() => focusQuickCapture('event')}>
+              <strong>Giornata libera da appuntamenti</strong>
+              <span>+ Aggiungi un evento con orario</span>
+            </button>
           ) : (
             <div className="lav-card-stack">
-              {dayEvents.map((ev) => (
-                <article key={ev.id} className={`lav-item ${ev.status === 'done' ? 'is-done' : ''}`}>
-                  <div className="lav-item-top">
-                    <span className="lav-time-tag">
-                      {ev.startTime ? `${ev.startTime}${ev.endTime ? ' – ' + ev.endTime : ''}` : 'Tutto il giorno'}
-                    </span>
-                    <div className="lav-item-ops">
-                      <button type="button" className="lav-text-btn" onClick={() => cycleItemStatus(ev)}>
-                        {ev.status === 'done' ? 'Riapri' : 'Fatto'}
+              {dayEvents.map((ev) => {
+                const isDone = ev.status === 'done';
+                return (
+                  <article key={ev.id} className={`lav-item ${isDone ? 'is-done' : ''}`}>
+                    <div className="lav-task-row">
+                      <button
+                        type="button"
+                        className={`lav-check-btn ${isDone ? 'is-checked' : ''}`}
+                        onClick={() => setItemStatus(ev, isDone ? 'todo' : 'done')}
+                        aria-label={isDone ? 'Segna evento da svolgere' : 'Segna evento concluso'}
+                        title={isDone ? 'Segna da svolgere' : 'Segna concluso'}
+                      >
+                        {isDone ? '✓' : ''}
                       </button>
-                      <button type="button" className="lav-text-btn" onClick={() => openEditDrawer(ev)}>
-                        Modifica
-                      </button>
+
+                      <div className="lav-task-body">
+                        <div className="lav-item-top">
+                          <span className="lav-time-tag">
+                            {ev.startTime ? `${ev.startTime}${ev.endTime ? ' – ' + ev.endTime : ''}` : 'Tutto il giorno'}
+                          </span>
+                        </div>
+                        <div className="lav-item-title">{ev.title}</div>
+                        <div className="lav-item-meta">
+                          <span>{ev.area}</span>
+                          {ev.priority === 'high' && (
+                            <>
+                              <span aria-hidden="true">·</span>
+                              <span className="lav-prio-high">Priorità alta</span>
+                            </>
+                          )}
+                        </div>
+                        {ev.notes && <p className="lav-item-notes">{ev.notes}</p>}
+                        <div className="lav-card-actions">
+                          {!isDone && (
+                            <button type="button" className="lav-action-link" onClick={() => postponeItemOneDay(ev)} title="Rimanda a domani">
+                              Rimanda +1g
+                            </button>
+                          )}
+                          <button type="button" className="lav-action-link" onClick={() => openEditDrawer(ev)}>
+                            Modifica
+                          </button>
+                        </div>
+                      </div>
                     </div>
-                  </div>
-                  <div className="lav-item-title">{ev.title}</div>
-                  <div className="lav-item-meta">
-                    <span>{ev.area}</span>
-                    {ev.priority === 'high' && (
-                      <>
-                        <span aria-hidden="true">·</span>
-                        <span className="lav-prio-high">Priorità alta</span>
-                      </>
-                    )}
-                  </div>
-                  {ev.notes && <p className="lav-item-notes">{ev.notes}</p>}
-                </article>
-              ))}
+                  </article>
+                );
+              })}
 
               {gcalEvents.map((gev) => (
                 <article key={`gcal_${gev.id}`} className="lav-item is-external">
@@ -1183,7 +1394,7 @@ function LavagnaOperativaApp() {
                     <div className="lav-item-ops">
                       <button
                         type="button"
-                        className="lav-text-btn"
+                        className="lav-action-link"
                         onClick={() =>
                           createBoardItem({
                             kind: 'event',
@@ -1196,10 +1407,10 @@ function LavagnaOperativaApp() {
                           }).then(() => notify('Evento Google fissato sulla lavagna.'))
                         }
                       >
-                        + Lavagna
+                        + Fissa in lavagna
                       </button>
                       {gev.htmlLink && (
-                        <a href={gev.htmlLink} target="_blank" rel="noopener noreferrer" className="lav-text-btn">
+                        <a href={gev.htmlLink} target="_blank" rel="noopener noreferrer" className="lav-action-link">
                           Apri
                         </a>
                       )}
@@ -1239,44 +1450,69 @@ function LavagnaOperativaApp() {
           </div>
 
           {itemsLoading ? (
-            <div className="lav-empty">Caricamento task...</div>
+            <div className="lav-empty-static">Caricamento task...</div>
           ) : dayTasks.length === 0 && gtasks.length === 0 ? (
-            <div className="lav-empty">Nessuna task in questa vista. Aggiungine una dalla barra in alto.</div>
+            <button type="button" className="lav-empty-action" onClick={() => focusQuickCapture('task')}>
+              <strong>Nessuna task in questa vista</strong>
+              <span>+ Crea la prima task operativa di oggi</span>
+            </button>
           ) : (
             <div className="lav-card-stack">
-              {dayTasks.map((tk) => (
-                <article key={tk.id} className={`lav-item ${tk.status === 'done' ? 'is-done' : ''}`}>
-                  <div className="lav-task-row">
-                    <button
-                      type="button"
-                      className={`lav-status-box is-${tk.status}`}
-                      onClick={() => cycleItemStatus(tk)}
-                      title={`Stato: ${STATUS_LABELS[tk.status]} (clicca per avanzare)`}
-                      aria-label={`Avanza stato task ${tk.title}`}
-                    >
-                      {tk.status === 'done' ? '✓' : tk.status === 'doing' ? '•' : ''}
-                    </button>
-                    <div className="lav-task-body">
-                      <div className="lav-item-title">{tk.title}</div>
-                      <div className="lav-item-meta">
-                        <span className={`lav-state-label is-${tk.status}`}>{STATUS_LABELS[tk.status]}</span>
-                        <span aria-hidden="true">·</span>
-                        <span>{tk.area}</span>
-                        {tk.priority === 'high' && (
-                          <>
-                            <span aria-hidden="true">·</span>
-                            <span className="lav-prio-high">Alta</span>
-                          </>
-                        )}
+              {dayTasks.map((tk) => {
+                const isDone = tk.status === 'done';
+                const isDoing = tk.status === 'doing';
+                return (
+                  <article key={tk.id} className={`lav-item ${isDone ? 'is-done' : ''} ${isDoing ? 'is-doing-card' : ''}`}>
+                    <div className="lav-task-row">
+                      <button
+                        type="button"
+                        className={`lav-check-btn ${isDone ? 'is-checked' : ''}`}
+                        onClick={() => setItemStatus(tk, isDone ? 'todo' : 'done')}
+                        aria-label={isDone ? `Riapri task ${tk.title}` : `Completa task ${tk.title}`}
+                        title={isDone ? 'Segna da fare' : 'Segna completata'}
+                      >
+                        {isDone ? '✓' : ''}
+                      </button>
+
+                      <div className="lav-task-body">
+                        <div className="lav-item-title">{tk.title}</div>
+                        <div className="lav-item-meta">
+                          <span className={`lav-state-label is-${tk.status}`}>{STATUS_LABELS[tk.status]}</span>
+                          <span aria-hidden="true">·</span>
+                          <span>{tk.area}</span>
+                          {tk.priority === 'high' && (
+                            <>
+                              <span aria-hidden="true">·</span>
+                              <span className="lav-prio-high">Priorità alta</span>
+                            </>
+                          )}
+                        </div>
+                        {tk.notes && <p className="lav-item-notes">{tk.notes}</p>}
+
+                        <div className="lav-card-actions">
+                          {!isDone && (
+                            <button
+                              type="button"
+                              className={`lav-action-link ${isDoing ? 'is-accent' : ''}`}
+                              onClick={() => setItemStatus(tk, isDoing ? 'todo' : 'doing')}
+                            >
+                              {isDoing ? 'Metti in pausa' : 'Avvia ora'}
+                            </button>
+                          )}
+                          {!isDone && (
+                            <button type="button" className="lav-action-link" onClick={() => postponeItemOneDay(tk)}>
+                              Rimanda +1g
+                            </button>
+                          )}
+                          <button type="button" className="lav-action-link" onClick={() => openEditDrawer(tk)}>
+                            Modifica
+                          </button>
+                        </div>
                       </div>
-                      {tk.notes && <p className="lav-item-notes">{tk.notes}</p>}
                     </div>
-                    <button type="button" className="lav-text-btn" onClick={() => openEditDrawer(tk)}>
-                      Modifica
-                    </button>
-                  </div>
-                </article>
-              ))}
+                  </article>
+                );
+              })}
 
               {gtasks.length > 0 && (
                 <div className="lav-ext-section">
@@ -1289,7 +1525,7 @@ function LavagnaOperativaApp() {
                       </div>
                       <button
                         type="button"
-                        className="lav-text-btn"
+                        className="lav-action-link"
                         onClick={() =>
                           createBoardItem({
                             kind: 'task',
@@ -1311,7 +1547,7 @@ function LavagnaOperativaApp() {
           )}
         </section>
 
-        {/* COLUMN 3: PROMEMORIA & GMAIL */}
+        {/* COLUMN 3: PROMEMORIA, BOLLETTE IN SCADENZA & GMAIL */}
         <section className="lav-col" aria-label="Promemoria e posta prioritaria">
           <div className="lav-col-header">
             <div className="lav-col-title-wrap">
@@ -1322,46 +1558,96 @@ function LavagnaOperativaApp() {
           </div>
 
           {dayReminders.length === 0 ? (
-            <div className="lav-empty">Nessun promemoria aperto.</div>
+            <button type="button" className="lav-empty-action" onClick={() => focusQuickCapture('reminder')}>
+              <strong>Nessun promemoria aperto</strong>
+              <span>+ Fissa un promemoria per oggi</span>
+            </button>
           ) : (
             <div className="lav-card-stack">
               {dayReminders.map((rm) => {
-                const isOverdue = rm.dateIso < selectedDate && rm.status !== 'done';
+                const isDone = rm.status === 'done';
+                const isOverdue = rm.dateIso < selectedDate && !isDone;
                 return (
-                  <article key={rm.id} className={`lav-item ${rm.status === 'done' ? 'is-done' : ''}`}>
-                    <div className="lav-item-top">
-                      <span className={isOverdue ? 'lav-prio-high' : 'lav-muted'} style={{ fontSize: '0.76rem', fontWeight: 600 }}>
-                        {isOverdue ? `In sospeso dal ${rm.dateIso}` : rm.area}
-                      </span>
-                      <div className="lav-item-ops">
-                        <button type="button" className="lav-text-btn" onClick={() => cycleItemStatus(rm)}>
-                          {rm.status === 'done' ? 'Riapri' : 'Fatto'}
-                        </button>
-                        <button type="button" className="lav-text-btn" onClick={() => openEditDrawer(rm)}>
-                          Modifica
-                        </button>
+                  <article key={rm.id} className={`lav-item ${isDone ? 'is-done' : ''}`}>
+                    <div className="lav-task-row">
+                      <button
+                        type="button"
+                        className={`lav-check-btn ${isDone ? 'is-checked' : ''}`}
+                        onClick={() => setItemStatus(rm, isDone ? 'todo' : 'done')}
+                        aria-label={isDone ? 'Riapri promemoria' : 'Completa promemoria'}
+                      >
+                        {isDone ? '✓' : ''}
+                      </button>
+                      <div className="lav-task-body">
+                        <div className="lav-item-title">{rm.title}</div>
+                        <div className="lav-item-meta">
+                          <span className={isOverdue ? 'lav-prio-high' : ''}>
+                            {isOverdue ? `In sospeso dal ${rm.dateIso}` : rm.area}
+                          </span>
+                        </div>
+                        {rm.notes && <p className="lav-item-notes">{rm.notes}</p>}
+                        <div className="lav-card-actions">
+                          {!isDone && (
+                            <button type="button" className="lav-action-link" onClick={() => postponeItemOneDay(rm)}>
+                              Rimanda +1g
+                            </button>
+                          )}
+                          <button type="button" className="lav-action-link" onClick={() => openEditDrawer(rm)}>
+                            Modifica
+                          </button>
+                        </div>
                       </div>
                     </div>
-                    <div className="lav-item-title">{rm.title}</div>
-                    {rm.notes && <p className="lav-item-notes">{rm.notes}</p>}
                   </article>
                 );
               })}
             </div>
           )}
 
+          {/* Local Finance Due Bills Signal */}
+          {localDueBills.length > 0 && (
+            <div className="lav-ext-section">
+              <div className="lav-ext-heading">Scadenze da Finanza ({localDueBills.length})</div>
+              {localDueBills.map((b) => (
+                <div key={b.id} className="lav-ext-row">
+                  <div className="lav-ext-info">
+                    <strong>Bolletta {b.fornitore} · € {b.importo.toFixed(2)}</strong>
+                    <span>Scadenza {b.scadenza}</span>
+                  </div>
+                  <button
+                    type="button"
+                    className="lav-action-link"
+                    onClick={() =>
+                      createBoardItem({
+                        kind: 'reminder',
+                        title: `Pagare bolletta ${b.fornitore} (€ ${b.importo.toFixed(2)})`,
+                        notes: `Scadenza ${b.scadenza} — da Finanza Personale`,
+                        dateIso: selectedDate,
+                        priority: 'high',
+                        area: 'Finanza',
+                        sourceRef: `fin_bill_${b.id}`,
+                      }).then(() => notify('Scadenza bolletta aggiunta ai promemoria.'))
+                    }
+                  >
+                    + Fissa
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+
           {/* Live Gmail Inbox Feed */}
           {allowedGoogle.has('gmail') && (
-            <div className="lav-ext-section" style={{ marginTop: 18 }}>
+            <div className="lav-ext-section">
               <div className="lav-ext-heading">
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
                   <IconMail /> Gmail Recenti
                 </span>
               </div>
               {!hasGoogleToken ? (
-                <p className="lav-muted" style={{ fontSize: '0.8rem' }}>
-                  Collega Google Workspace per vedere le email in arrivo e trasformarle in task o promemoria.
-                </p>
+                <button type="button" className="lav-empty-action is-compact" onClick={handleGoogleSignIn}>
+                  <span>Connetti Gmail per trasformare le email in promemoria</span>
+                </button>
               ) : gmailMsgs.length === 0 ? (
                 <p className="lav-muted" style={{ fontSize: '0.8rem' }}>Nessun messaggio recente trovato in posta in arrivo.</p>
               ) : (
@@ -1374,7 +1660,7 @@ function LavagnaOperativaApp() {
                       </div>
                       <button
                         type="button"
-                        className="lav-text-btn"
+                        className="lav-action-link"
                         onClick={() =>
                           createBoardItem({
                             kind: 'reminder',
@@ -1499,6 +1785,20 @@ function LavagnaOperativaApp() {
           <div className="lav-modal-card">
             <h3>{confirmModal.title}</h3>
             <p className="lav-muted" style={{ marginTop: 6, marginBottom: 14 }}>{confirmModal.description}</p>
+            {confirmModal.editableRecipient && (
+              <div className="form-group">
+                <label htmlFor="confirmEmailTarget">Destinatario Gmail</label>
+                <input
+                  id="confirmEmailTarget"
+                  type="email"
+                  className="form-control"
+                  value={confirmRecipientInput}
+                  onChange={(e) => setConfirmRecipientInput(e.target.value)}
+                  placeholder="destinatario@esempio.it"
+                  required
+                />
+              </div>
+            )}
             <ul className="lav-modal-details">
               {confirmModal.details.map((d, idx) => <li key={idx}>{d}</li>)}
             </ul>

@@ -110,7 +110,12 @@
       background: var(--bg-surface);
       border: 1px solid var(--color-border);
       border-radius: var(--radius-card);
-      padding: 14px;
+      padding: 12px 14px;
+      transition: border-color 180ms var(--ease-out), box-shadow 180ms var(--ease-out);
+    }
+    .lav-capture-card.is-focused-pulse {
+      border-color: var(--color-secondary);
+      box-shadow: 0 0 0 3px var(--color-secondary-soft);
     }
     .lav-capture-row {
       display: flex;
@@ -119,11 +124,27 @@
       align-items: center;
     }
     .lav-kind-switch { display: flex; gap: 4px; background: var(--bg-canvas); padding: 3px; border-radius: var(--radius-control); border: 1px solid var(--color-border); }
-    .lav-cap-title { flex: 2 1 240px; }
+    .lav-cap-title { flex: 1 1 280px; }
+    .lav-details-toggle.is-active {
+      color: var(--color-secondary);
+      background: var(--color-secondary-soft);
+    }
+    .lav-capture-details {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 10px;
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px solid var(--color-border);
+    }
+    .lav-detail-group { display: flex; flex-direction: column; gap: 4px; }
+    .lav-detail-group.is-wide { grid-column: span 2; }
+    @media (max-width: 680px) {
+      .lav-detail-group.is-wide { grid-column: auto; }
+    }
+    .lav-detail-group label { font-size: 0.76rem; font-weight: 600; color: var(--color-muted); }
     .lav-time-pair { display: flex; gap: 6px; }
-    .lav-time-pair .form-control { width: 106px; }
-    .lav-cap-select { flex: 0 1 155px; }
-    .lav-cap-area { flex: 0 1 130px; }
+    .lav-time-pair .form-control { width: 100%; min-width: 96px; }
     .lav-tools-strip {
       display: flex;
       flex-wrap: wrap;
@@ -131,7 +152,40 @@
       align-items: center;
       gap: 12px;
     }
-    .lav-google-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .lav-google-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .lav-dropdown-wrap { position: relative; }
+    .lav-dropdown-menu {
+      position: absolute;
+      right: 0;
+      top: calc(100% + 6px);
+      width: 268px;
+      background: var(--bg-surface);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-card);
+      box-shadow: 0 12px 28px rgba(20, 20, 20, 0.1);
+      padding: 6px;
+      z-index: 120;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .lav-dropdown-item {
+      width: 100%;
+      text-align: left;
+      background: transparent;
+      border: none;
+      border-radius: var(--radius-control);
+      padding: 9px 11px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      font-family: inherit;
+      transition: background-color 140ms var(--ease-out);
+    }
+    .lav-dropdown-item:hover { background: var(--bg-canvas); }
+    .lav-dropdown-item strong { font-size: 0.84rem; color: var(--color-ink); font-weight: 600; }
+    .lav-dropdown-item span { font-size: 0.75rem; color: var(--color-muted); }
 
     /* 3-Column Operational Board */
     .lav-board-grid {
@@ -186,13 +240,17 @@
     .lav-mini-tab.active { background: var(--color-secondary-soft); color: var(--color-secondary); font-weight: 600; }
     .lav-card-stack { display: flex; flex-direction: column; gap: 10px; }
     .lav-item {
-      padding: 12px 14px;
+      padding: 13px 14px;
       border: 1px solid var(--color-border);
       border-radius: var(--radius-control);
       background: var(--bg-canvas);
-      transition: border-color 150ms var(--ease-out);
+      transition: border-color 150ms var(--ease-out), background-color 150ms var(--ease-out);
     }
     .lav-item:hover { border-color: var(--color-border-hover); }
+    .lav-item.is-doing-card {
+      background: var(--color-primary-soft);
+      border-color: rgba(176, 74, 51, 0.32);
+    }
     .lav-item.is-done { opacity: 0.55; }
     .lav-item.is-done .lav-item-title { text-decoration: line-through; }
     .lav-item.is-external { background: var(--bg-surface); border-style: dashed; }
@@ -201,7 +259,7 @@
       justify-content: space-between;
       align-items: center;
       gap: 8px;
-      margin-bottom: 5px;
+      margin-bottom: 4px;
     }
     .lav-time-tag {
       font-size: 0.78rem;
@@ -209,20 +267,30 @@
       color: var(--color-secondary);
       font-variant-numeric: tabular-nums;
     }
-    .lav-item-ops { display: flex; gap: 8px; align-items: center; }
-    .lav-text-btn {
+    .lav-item-ops { display: flex; gap: 10px; align-items: center; }
+    .lav-card-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 8px;
+      padding-top: 7px;
+      border-top: 1px solid rgba(20, 20, 20, 0.06);
+    }
+    .lav-action-link {
       background: transparent;
       border: none;
-      padding: 2px 4px;
+      padding: 2px 0;
       font-family: inherit;
-      font-size: 0.76rem;
+      font-size: 0.77rem;
       font-weight: 600;
-      color: var(--color-secondary);
+      color: var(--color-muted);
       cursor: pointer;
       white-space: nowrap;
+      transition: color 140ms var(--ease-out);
     }
-    .lav-text-btn:hover { color: var(--color-primary); text-decoration: underline; }
-    .lav-item-title { font-size: 0.9rem; font-weight: 600; color: var(--color-ink); word-break: break-word; }
+    .lav-action-link:hover { color: var(--color-secondary); }
+    .lav-action-link.is-accent { color: var(--color-primary); }
+    .lav-item-title { font-size: 0.9rem; font-weight: 600; color: var(--color-ink); word-break: break-word; line-height: 1.35; }
     .lav-item-meta {
       display: flex;
       flex-wrap: wrap;
@@ -233,9 +301,9 @@
     }
     .lav-item-notes { margin-top: 6px; font-size: 0.8rem; color: var(--color-muted); line-height: 1.45; }
     .lav-prio-high { color: var(--color-primary); font-weight: 600; }
-    .lav-task-row { display: flex; align-items: flex-start; gap: 10px; }
+    .lav-task-row { display: flex; align-items: flex-start; gap: 11px; }
     .lav-task-body { flex: 1; min-width: 0; }
-    .lav-status-box {
+    .lav-check-btn {
       width: 22px;
       height: 22px;
       min-width: 22px;
@@ -245,16 +313,18 @@
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      font-size: 0.8rem;
+      font-size: 0.78rem;
       font-weight: 700;
+      color: #ffffff;
       cursor: pointer;
-      margin-top: 2px;
+      margin-top: 1px;
+      transition: background-color 140ms var(--ease-out), border-color 140ms var(--ease-out);
     }
-    .lav-status-box.is-doing { border-color: var(--color-primary); color: var(--color-primary); background: var(--color-primary-soft); }
-    .lav-status-box.is-done { border-color: var(--color-secondary); background: var(--color-secondary); color: #ffffff; }
+    .lav-check-btn:hover { border-color: var(--color-secondary); }
+    .lav-check-btn.is-checked { border-color: var(--color-secondary); background: var(--color-secondary); }
     .lav-state-label.is-doing { color: var(--color-primary); font-weight: 600; }
     .lav-state-label.is-done { color: var(--color-secondary); font-weight: 600; }
-    .lav-empty {
+    .lav-empty-static {
       padding: 20px 14px;
       text-align: center;
       font-size: 0.84rem;
@@ -262,6 +332,28 @@
       border: 1px dashed var(--color-border);
       border-radius: var(--radius-control);
     }
+    .lav-empty-action {
+      width: 100%;
+      padding: 20px 16px;
+      text-align: center;
+      background: var(--bg-canvas);
+      border: 1px dashed var(--color-border-hover);
+      border-radius: var(--radius-control);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      font-family: inherit;
+      transition: border-color 160ms var(--ease-out), background-color 160ms var(--ease-out);
+    }
+    .lav-empty-action.is-compact { padding: 12px 14px; }
+    .lav-empty-action:hover {
+      border-color: var(--color-secondary);
+      background: var(--color-secondary-soft);
+    }
+    .lav-empty-action strong { font-size: 0.85rem; color: var(--color-ink); font-weight: 600; }
+    .lav-empty-action span { font-size: 0.8rem; color: var(--color-secondary); font-weight: 600; }
     .lav-ext-section {
       padding-top: 14px;
       margin-top: 12px;
