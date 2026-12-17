@@ -761,7 +761,19 @@ async function resolveWorkspaceAndRender(user: User) {
   }
 }
 
+let authResolvedOnce = false;
+const initialUrlWsId = new URLSearchParams(window.location.search).get('workspace');
+
+// Safety net: never leave the user stuck on "Verifica sessione in corso..."
+const authFallbackTimer = window.setTimeout(() => {
+  if (!authResolvedOnce) {
+    renderUnauthenticatedGate(initialUrlWsId);
+  }
+}, 3500);
+
 onAuthStateChanged(auth, async (user) => {
+  authResolvedOnce = true;
+  window.clearTimeout(authFallbackTimer);
   const urlWsId = new URLSearchParams(window.location.search).get('workspace');
   setElDisplay('openAdminBackendBtn', 'none');
 
@@ -771,5 +783,9 @@ onAuthStateChanged(auth, async (user) => {
     return;
   }
 
-  await resolveWorkspaceAndRender(user);
+  try {
+    await resolveWorkspaceAndRender(user);
+  } catch {
+    renderUnauthenticatedGate(urlWsId);
+  }
 });
