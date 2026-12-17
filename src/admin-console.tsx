@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import {
@@ -40,18 +40,64 @@ interface ConfirmState {
   details: string[];
   confirmLabel: string;
   destructive?: boolean;
-  onConfirm: () => Promise<void>;
+  editableNoteLabel?: string;
+  editableNoteValue?: string;
+  onConfirm: (customNote?: string) => Promise<void>;
 }
+
+interface WorkspacePreset {
+  id: string;
+  label: string;
+  hint: string;
+  enabledModules: string[];
+  googleIntegrations: string[];
+  welcomeMessage: string;
+}
+
+const WORKSPACE_PRESETS: WorkspacePreset[] = [
+  {
+    id: 'essential',
+    label: 'Essenziale',
+    hint: 'Lavagna + Calendario',
+    enabledModules: ['lavagna', 'calendario'],
+    googleIntegrations: ['calendar', 'tasks', 'drive'],
+    welcomeMessage: 'Benvenuto nella tua area operativa giornaliera: task, appuntamenti e promemoria in un unico posto.',
+  },
+  {
+    id: 'business',
+    label: 'Business & Finanza',
+    hint: 'Operatività + Finanza + Preventivi',
+    enabledModules: ['lavagna', 'calendario', 'finanza', 'preventivi'],
+    googleIntegrations: ['calendar', 'tasks', 'drive', 'gmail', 'sheets', 'docs'],
+    welcomeMessage: 'Benvenuto nel tuo spazio professionale personalizzato con lavagna operativa, calendario e controllo finanziario.',
+  },
+  {
+    id: 'full',
+    label: 'Suite Completa',
+    hint: 'Tutti i moduli attivi',
+    enabledModules: HUB_MODULES.map((m) => m.id),
+    googleIntegrations: GOOGLE_INTEGRATIONS.map((g) => g.id),
+    welcomeMessage: 'Benvenuto nella suite completa Workspace Hub configurata su misura per te.',
+  },
+];
+
+const CURATED_PALETTES = [
+  { name: 'Mattone & Petrolio', primary: '#B04A33', secondary: '#1D5C6B' },
+  { name: 'Antracite & Salvia', primary: '#2F363B', secondary: '#3E6B5C' },
+  { name: 'Blu Notte & Ocra', primary: '#1E3A5F', secondary: '#A96B28' },
+  { name: 'Borgogna & Ardesia', primary: '#8C3346', secondary: '#3D5368' },
+  { name: 'Foresta & Rame', primary: '#275948', secondary: '#9E5438' },
+];
 
 const DEFAULT_FORM = {
   clientName: '',
   clientEmail: '',
   workspaceTitle: '',
-  welcomeMessage: 'Benvenuto nel tuo spazio operativo personalizzato.',
+  welcomeMessage: WORKSPACE_PRESETS[1].welcomeMessage,
   brandPrimaryColor: '#B04A33',
   brandSecondaryColor: '#1D5C6B',
-  enabledModules: ['lavagna', 'calendario', 'finanza'] as string[],
-  googleIntegrations: ['calendar', 'tasks', 'drive', 'gmail', 'sheets', 'docs'] as string[],
+  enabledModules: [...WORKSPACE_PRESETS[1].enabledModules],
+  googleIntegrations: [...WORKSPACE_PRESETS[1].googleIntegrations],
   status: 'active' as WorkspaceStatus,
   adminNotes: '',
 };
@@ -112,11 +158,22 @@ function AdminConsoleApp() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [editingWsId, setEditingWsId] = useState<string | null>(null);
   const [formState, setFormState] = useState(DEFAULT_FORM);
+  const [titleManuallyEdited, setTitleManuallyEdited] = useState(false);
+  const [activePresetId, setActivePresetId] = useState<string>('business');
+  const [showAdvancedDrawer, setShowAdvancedDrawer] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [creatingOwn, setCreatingOwn] = useState(false);
+
+  const [openMenuWsId, setOpenMenuWsId] = useState<string | null>(null);
+  const [copiedWsId, setCopiedWsId] = useState<string | null>(null);
+  const [justCreatedWs, setJustCreatedWs] = useState<ClientWorkspaceDoc | null>(null);
 
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string; link?: string; linkLabel?: string } | null>(null);
   const [confirmState, setConfirmState] = useState<ConfirmState | null>(null);
+  const [confirmNote, setConfirmNote] = useState('');
   const [confirmBusy, setConfirmBusy] = useState(false);
+
+  const copyTimerRef = useRef<number | null>(null);
 
   const notify = useCallback((text: string, type: 'ok' | 'err' = 'ok', link?: string, linkLabel?: string) => {
     setFeedback({ type, text, link, linkLabel });
@@ -148,6 +205,39 @@ function AdminConsoleApp() {
       }
     });
     return () => unsub();
+  }, []);
+
+  // Close menus / overlays on Escape and click-outside
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (confirmState && !confirmBusy) {
+          setConfirmState(null);
+        } else if (openMenuWsId) {
+          setOpenMenuWsId(null);
+        } else if (drawerOpen && !saving) {
+          setDrawerOpen(false);
+        }
+      }
+    };
+    const onDocClick = (e: MouseEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (openMenuWsId && target && !target.closest('.adm-menu-wrap')) {
+        setOpenMenuWsId(null);
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    document.addEventListener('click', onDocClick);
+    return () => {
+      document.removeEventListener('keydown', onKeyDown);
+      document.removeEventListener('click', onDocClick);
+    };
+  }, [confirmBusy, confirmState, drawerOpen, openMenuWsId, saving]);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
+    };
   }, []);
 
   // Real-time listener on /workspaces (admin only, bounded with limit)
@@ -183,6 +273,9 @@ function AdminConsoleApp() {
     try {
       const { accessToken } = await signInWithGoogle(true);
       setHasGoogleToken(Boolean(accessToken));
+      if (accessToken) {
+        notify('Account Google collegato: Gmail, Sheets e Docs pronti all’uso.');
+      }
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Accesso Google annullato', 'err');
     }
@@ -200,25 +293,31 @@ function AdminConsoleApp() {
     }
   };
 
-  const openCreateDrawer = (prefillSelf = false) => {
+  const applyPreset = (preset: WorkspacePreset) => {
+    setActivePresetId(preset.id);
+    setFormState((prev) => ({
+      ...prev,
+      enabledModules: [...preset.enabledModules],
+      googleIntegrations: [...preset.googleIntegrations],
+      welcomeMessage: preset.welcomeMessage,
+    }));
+  };
+
+  const openCreateDrawer = () => {
     setEditingWsId(null);
-    if (prefillSelf && user) {
-      setFormState({
-        ...DEFAULT_FORM,
-        clientName: user.displayName || 'Amministratore',
-        clientEmail: (user.email || '').toLowerCase(),
-        workspaceTitle: 'Workspace Operativo Principale',
-        welcomeMessage: 'Lavagna operativa giornaliera e suite completa degli strumenti.',
-        enabledModules: HUB_MODULES.map((m) => m.id),
-      });
-    } else {
-      setFormState({ ...DEFAULT_FORM });
-    }
+    setTitleManuallyEdited(false);
+    setActivePresetId('business');
+    setShowAdvancedDrawer(false);
+    setFormState({ ...DEFAULT_FORM });
     setDrawerOpen(true);
   };
 
   const openEditDrawer = (ws: ClientWorkspaceDoc) => {
+    setOpenMenuWsId(null);
     setEditingWsId(ws.id);
+    setTitleManuallyEdited(true);
+    setActivePresetId('custom');
+    setShowAdvancedDrawer(true);
     setFormState({
       clientName: ws.clientName,
       clientEmail: ws.clientEmail,
@@ -234,7 +333,49 @@ function AdminConsoleApp() {
     setDrawerOpen(true);
   };
 
+  // True 1-click self workspace bootstrap for the admin
+  const handleCreateOwnWorkspaceInstant = async () => {
+    if (!user || !user.email) return;
+    setCreatingOwn(true);
+    setFeedback(null);
+    const wsId = generateSafeId('ws');
+    const path = `workspaces/${wsId}`;
+    const payload = {
+      clientName: (user.displayName || 'Amministratore').slice(0, 120),
+      clientEmail: user.email.toLowerCase().slice(0, 200),
+      workspaceTitle: 'Workspace Operativo Principale',
+      welcomeMessage: 'Lavagna operativa giornaliera e suite completa degli strumenti.',
+      brandPrimaryColor: '#B04A33',
+      brandSecondaryColor: '#1D5C6B',
+      enabledModules: HUB_MODULES.map((m) => m.id).slice(0, 12),
+      googleIntegrations: GOOGLE_INTEGRATIONS.map((g) => g.id).slice(0, 6),
+      status: 'active' as WorkspaceStatus,
+      adminNotes: 'Profilo principale del proprietario.',
+      ownerUid: user.uid,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    };
+    try {
+      await setDoc(doc(db, 'workspaces', wsId), payload);
+      notify(
+        'Il tuo Workspace Operativo è pronto.',
+        'ok',
+        `./lavagna.html?workspace=${encodeURIComponent(wsId)}`,
+        'Apri la tua Lavagna'
+      );
+    } catch (err) {
+      try {
+        handleFirestoreError(err, OperationType.CREATE, path);
+      } catch (wrapped) {
+        notify(wrapped instanceof Error ? wrapped.message : 'Errore creazione workspace personale', 'err');
+      }
+    } finally {
+      setCreatingOwn(false);
+    }
+  };
+
   const toggleModule = (modId: string) => {
+    setActivePresetId('custom');
     setFormState((prev) => {
       const exists = prev.enabledModules.includes(modId);
       const next = exists
@@ -245,6 +386,7 @@ function AdminConsoleApp() {
   };
 
   const toggleGoogleIntegration = (intId: string) => {
+    setActivePresetId('custom');
     setFormState((prev) => {
       const exists = prev.googleIntegrations.includes(intId);
       const next = exists
@@ -254,14 +396,25 @@ function AdminConsoleApp() {
     });
   };
 
+  const handleClientNameChange = (val: string) => {
+    setFormState((prev) => {
+      const next = { ...prev, clientName: val };
+      if (!editingWsId && !titleManuallyEdited) {
+        const trimmed = val.trim();
+        next.workspaceTitle = trimmed ? `${trimmed} — Workspace` : '';
+      }
+      return next;
+    });
+  };
+
   const handleSaveWorkspace = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user) return;
     const clientName = formState.clientName.trim().slice(0, 120);
     const clientEmail = formState.clientEmail.trim().toLowerCase().slice(0, 200);
-    const workspaceTitle = formState.workspaceTitle.trim().slice(0, 120);
-    if (!clientName || !clientEmail || !workspaceTitle) {
-      notify('Compila nome cliente, email e titolo workspace.', 'err');
+    const workspaceTitle = (formState.workspaceTitle.trim() || `${clientName} — Workspace`).slice(0, 120);
+    if (!clientName || !clientEmail) {
+      notify('Inserisci almeno nome cliente ed email Google di accesso.', 'err');
       return;
     }
 
@@ -288,7 +441,7 @@ function AdminConsoleApp() {
           ...cleanPayload,
           updatedAt: serverTimestamp(),
         });
-        notify(`Workspace "${workspaceTitle}" aggiornato.`);
+        notify(`Profilo "${workspaceTitle}" aggiornato.`);
       } else {
         await setDoc(doc(db, 'workspaces', wsId), {
           ...cleanPayload,
@@ -296,7 +449,11 @@ function AdminConsoleApp() {
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
         });
-        notify(`Workspace "${workspaceTitle}" creato per ${clientEmail}.`);
+        setJustCreatedWs({
+          id: wsId,
+          ...cleanPayload,
+          ownerUid: user.uid,
+        });
       }
       setDrawerOpen(false);
     } catch (err) {
@@ -311,6 +468,7 @@ function AdminConsoleApp() {
   };
 
   const handleQuickStatusChange = async (ws: ClientWorkspaceDoc, nextStatus: WorkspaceStatus) => {
+    setOpenMenuWsId(null);
     const path = `workspaces/${ws.id}`;
     try {
       await updateDoc(doc(db, 'workspaces', ws.id), {
@@ -320,7 +478,7 @@ function AdminConsoleApp() {
       notify(
         nextStatus === 'active'
           ? `Accesso riattivato per ${ws.clientName}.`
-          : `Accesso sospeso istantaneamente per ${ws.clientName}.`
+          : `Accesso sospeso per ${ws.clientName}.`
       );
     } catch (err) {
       try {
@@ -332,6 +490,8 @@ function AdminConsoleApp() {
   };
 
   const requestDeleteWorkspace = (ws: ClientWorkspaceDoc) => {
+    setOpenMenuWsId(null);
+    setConfirmNote('');
     setConfirmState({
       title: 'Eliminare questo profilo cliente?',
       description: 'Il cliente perderà immediatamente accesso alla configurazione personalizzata.',
@@ -342,6 +502,7 @@ function AdminConsoleApp() {
         const path = `workspaces/${ws.id}`;
         try {
           await deleteDoc(doc(db, 'workspaces', ws.id));
+          if (justCreatedWs?.id === ws.id) setJustCreatedWs(null);
           notify(`Profilo "${ws.workspaceTitle}" eliminato.`);
         } catch (err) {
           handleFirestoreError(err, OperationType.DELETE, path);
@@ -359,13 +520,16 @@ function AdminConsoleApp() {
     const url = buildClientUrl(ws.id, 'lavagna.html');
     try {
       await navigator.clipboard.writeText(url);
-      notify(`Link di accesso copiato per ${ws.clientName}.`);
+      setCopiedWsId(ws.id);
+      if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = window.setTimeout(() => setCopiedWsId(null), 2200);
     } catch {
       notify(`Link pronto: ${url}`);
     }
   };
 
   const requestSendInviteEmail = async (ws: ClientWorkspaceDoc) => {
+    setOpenMenuWsId(null);
     const ok = await ensureGoogleTokenOrPrompt();
     if (!ok) return;
     const boardUrl = buildClientUrl(ws.id, 'lavagna.html');
@@ -374,25 +538,30 @@ function AdminConsoleApp() {
       .map((id) => HUB_MODULES.find((m) => m.id === id)?.label || id)
       .join(', ');
     const subject = `Accesso al tuo spazio operativo — ${ws.workspaceTitle}`;
-    const body = [
-      `Ciao ${ws.clientName},`,
-      '',
-      ws.welcomeMessage || 'Il tuo spazio operativo personalizzato è pronto.',
-      '',
-      `Lavagna Operativa Giornaliera: ${boardUrl}`,
-      `Dashboard Hub completa: ${hubUrl}`,
-      '',
-      `Moduli abilitati per te: ${modLabels}`,
-      '',
-      `Accedi utilizzando il tuo account Google (${ws.clientEmail}).`,
-    ].join('\n');
+    const defaultIntro = ws.welcomeMessage || 'Il tuo spazio operativo personalizzato è pronto.';
+    setConfirmNote(defaultIntro);
 
     setConfirmState({
-      title: 'Inviare invito di accesso via Gmail?',
-      description: 'Verrà spedita una email reale dal tuo account Gmail al cliente con il link diretto.',
-      details: [`Destinatario: ${ws.clientEmail}`, `Oggetto: ${subject}`, `Moduli: ${modLabels}`],
+      title: 'Invia invito di accesso via Gmail',
+      description: 'Verrà inviata una email dal tuo account Gmail al cliente con il link diretto alla Lavagna.',
+      details: [`Destinatario: ${ws.clientEmail}`, `Oggetto: ${subject}`, `Moduli attivi: ${modLabels}`],
       confirmLabel: 'Invia con Gmail',
-      onConfirm: async () => {
+      editableNoteLabel: 'Messaggio di accompagnamento nell’email',
+      editableNoteValue: defaultIntro,
+      onConfirm: async (customNote) => {
+        const intro = (customNote ?? defaultIntro).trim() || defaultIntro;
+        const body = [
+          `Ciao ${ws.clientName},`,
+          '',
+          intro,
+          '',
+          `Lavagna Operativa Giornaliera: ${boardUrl}`,
+          `Dashboard Hub completa: ${hubUrl}`,
+          '',
+          `Moduli abilitati per te: ${modLabels}`,
+          '',
+          `Accedi utilizzando il tuo account Google (${ws.clientEmail}).`,
+        ].join('\n');
         await sendGmailEmail(ws.clientEmail, subject, body);
         notify(`Email di accesso inviata via Gmail a ${ws.clientEmail}.`);
       },
@@ -404,6 +573,7 @@ function AdminConsoleApp() {
     if (!ok) return;
     const todayStr = new Date().toISOString().slice(0, 10);
     const title = `Registro Clienti Workspace Hub — ${todayStr}`;
+    setConfirmNote('');
     setConfirmState({
       title: 'Esportare registro clienti su Google Sheets?',
       description: 'Verrà creato un nuovo foglio Google Sheets nel tuo Google Drive con tutti i clienti configurati.',
@@ -432,6 +602,7 @@ function AdminConsoleApp() {
   };
 
   const requestCreateClientDocBrief = async (ws: ClientWorkspaceDoc) => {
+    setOpenMenuWsId(null);
     const ok = await ensureGoogleTokenOrPrompt();
     if (!ok) return;
     const docTitle = `Scheda Consegna Workspace — ${ws.clientName}`;
@@ -466,6 +637,7 @@ function AdminConsoleApp() {
       ws.adminNotes || 'Nessuna nota aggiuntiva.',
     ].join('\n');
 
+    setConfirmNote('');
     setConfirmState({
       title: 'Creare scheda di consegna in Google Docs?',
       description: 'Verrà generato un documento Google Docs pronto da condividere con il cliente.',
@@ -482,7 +654,7 @@ function AdminConsoleApp() {
     if (!confirmState) return;
     setConfirmBusy(true);
     try {
-      await confirmState.onConfirm();
+      await confirmState.onConfirm(confirmNote);
       setConfirmState(null);
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Operazione non riuscita', 'err');
@@ -508,8 +680,8 @@ function AdminConsoleApp() {
   const kpis = useMemo(() => {
     const active = workspaces.filter((w) => w.status === 'active').length;
     const suspended = workspaces.filter((w) => w.status === 'suspended').length;
-    const totalModules = workspaces.reduce((sum, w) => sum + (w.enabledModules?.length || 0), 0);
-    return { total: workspaces.length, active, suspended, totalModules };
+    const archived = workspaces.filter((w) => w.status === 'archived').length;
+    return { total: workspaces.length, active, suspended, archived };
   }, [workspaces]);
 
   const hasOwnWorkspace = useMemo(
@@ -555,37 +727,76 @@ function AdminConsoleApp() {
     );
   }
 
+  const previewTitle = formState.workspaceTitle.trim() || (formState.clientName.trim() ? `${formState.clientName.trim()} — Workspace` : 'Anteprima Workspace Cliente');
+  const previewPrimary = normalizeHexColor(formState.brandPrimaryColor, '#B04A33');
+  const previewSecondary = normalizeHexColor(formState.brandSecondaryColor, '#1D5C6B');
+
   return (
     <div className="adm-shell">
       <div className="section-header">
         <div>
           <h1>Backend & Distribuzione Clienti</h1>
           <p>
-            Gestisci gli accessi personalizzati, scegli i moduli attivi e l’identità cromatica per ogni cliente.
+            Crea profili personalizzati in pochi secondi, controlla gli accessi e consegna i link ai tuoi clienti.
             Connesso come <strong>{user.email}</strong>.
           </p>
         </div>
         <div className="adm-header-btns">
-          {!hasGoogleToken && (
-            <button type="button" className="btn btn-cloud" onClick={handleSignIn}>
-              Collega Gmail / Sheets / Docs
-            </button>
-          )}
+          <button
+            type="button"
+            className={`btn ${hasGoogleToken ? 'btn-ghost' : 'btn-cloud'}`}
+            onClick={handleSignIn}
+            title="Collega o aggiorna l'autorizzazione per Gmail, Sheets e Docs"
+          >
+            {hasGoogleToken ? 'Google collegato' : 'Collega Google'}
+          </button>
           <button type="button" className="btn" onClick={requestExportClientsSheet} disabled={workspaces.length === 0}>
             Esporta Sheets
           </button>
-          <button type="button" className="btn btn-primary" onClick={() => openCreateDrawer(false)}>
+          <button type="button" className="btn btn-primary" onClick={openCreateDrawer}>
             <span>+ Nuovo Cliente</span>
           </button>
         </div>
       </div>
+
+      {/* Post-creation instant delivery banner */}
+      {justCreatedWs && (
+        <div className="adm-delivery-card" role="status">
+          <div className="adm-delivery-info">
+            <div className="adm-delivery-title">
+              Profilo pronto per <strong>{justCreatedWs.clientName}</strong>
+            </div>
+            <div className="adm-meta-line">
+              <span>{justCreatedWs.workspaceTitle}</span>
+              <span aria-hidden="true">·</span>
+              <span>{justCreatedWs.clientEmail}</span>
+              <span aria-hidden="true">·</span>
+              <span>{justCreatedWs.enabledModules.length} moduli</span>
+            </div>
+          </div>
+          <div className="adm-delivery-actions">
+            <button type="button" className="btn btn-mini" onClick={() => handleCopyLink(justCreatedWs)}>
+              {copiedWsId === justCreatedWs.id ? 'Link copiato ✓' : 'Copia Link'}
+            </button>
+            <button type="button" className="btn btn-mini btn-cloud" onClick={() => requestSendInviteEmail(justCreatedWs)}>
+              Invia invito Gmail
+            </button>
+            <a href={`./lavagna.html?workspace=${encodeURIComponent(justCreatedWs.id)}`} className="btn btn-mini btn-primary">
+              <span>Apri Lavagna</span>
+            </a>
+            <button type="button" className="btn btn-mini btn-ghost" onClick={() => setJustCreatedWs(null)}>
+              Chiudi
+            </button>
+          </div>
+        </div>
+      )}
 
       {feedback && (
         <div className={`adm-banner ${feedback.type === 'err' ? 'is-err' : 'is-ok'}`} role="status">
           <span>{feedback.text}</span>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             {feedback.link && (
-              <a href={feedback.link} target="_blank" rel="noopener noreferrer" className="btn btn-mini">
+              <a href={feedback.link} target={feedback.link.startsWith('http') ? '_blank' : undefined} rel={feedback.link.startsWith('http') ? 'noopener noreferrer' : undefined} className="btn btn-mini">
                 {feedback.linkLabel || 'Apri'}
               </a>
             )}
@@ -596,40 +807,61 @@ function AdminConsoleApp() {
         </div>
       )}
 
-      {/* KPI Strip */}
-      <div className="adm-kpi-strip">
-        <div className="adm-kpi-cell">
-          <span className="adm-kpi-label">Clienti configurati</span>
+      {/* Interactive Filterable KPI Strip */}
+      <div className="adm-kpi-strip" role="group" aria-label="Filtra clienti per stato">
+        <button
+          type="button"
+          className={`adm-kpi-cell ${statusFilter === 'all' ? 'is-selected' : ''}`}
+          onClick={() => setStatusFilter('all')}
+        >
+          <span className="adm-kpi-label">Tutti i clienti</span>
           <strong className="adm-kpi-val">{kpis.total}</strong>
-        </div>
-        <div className="adm-kpi-cell">
+        </button>
+        <button
+          type="button"
+          className={`adm-kpi-cell ${statusFilter === 'active' ? 'is-selected' : ''}`}
+          onClick={() => setStatusFilter('active')}
+        >
           <span className="adm-kpi-label">Accessi attivi</span>
           <strong className="adm-kpi-val is-secondary">{kpis.active}</strong>
-        </div>
-        <div className="adm-kpi-cell">
+        </button>
+        <button
+          type="button"
+          className={`adm-kpi-cell ${statusFilter === 'suspended' ? 'is-selected' : ''}`}
+          onClick={() => setStatusFilter('suspended')}
+        >
           <span className="adm-kpi-label">Sospesi</span>
           <strong className="adm-kpi-val is-primary">{kpis.suspended}</strong>
-        </div>
-        <div className="adm-kpi-cell">
-          <span className="adm-kpi-label">Moduli assegnati</span>
-          <strong className="adm-kpi-val">{kpis.totalModules}</strong>
-        </div>
+        </button>
+        <button
+          type="button"
+          className={`adm-kpi-cell ${statusFilter === 'archived' ? 'is-selected' : ''}`}
+          onClick={() => setStatusFilter('archived')}
+        >
+          <span className="adm-kpi-label">Archiviati</span>
+          <strong className="adm-kpi-val">{kpis.archived}</strong>
+        </button>
       </div>
 
-      {!hasOwnWorkspace && (
+      {!loadingList && !hasOwnWorkspace && (
         <div className="adm-quick-own">
           <div>
-            <strong>Il tuo Workspace Operativo non è ancora registrato nel database</strong>
-            <p className="adm-muted">Crealo con un clic per usare subito la tua Lavagna Operativa Giornaliera sincronizzata in cloud.</p>
+            <strong>Crea subito il tuo Workspace Operativo personale</strong>
+            <p className="adm-muted">Attiva con un solo clic il tuo profilo completo con tutti i moduli e sincronizzazione cloud.</p>
           </div>
-          <button type="button" className="btn btn-primary" onClick={() => openCreateDrawer(true)}>
-            <span>Crea mio Workspace</span>
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={handleCreateOwnWorkspaceInstant}
+            disabled={creatingOwn}
+          >
+            <span>{creatingOwn ? 'Creazione...' : 'Attiva mio Workspace'}</span>
           </button>
         </div>
       )}
 
-      {/* Search & Status Filter */}
-      <div className="workspace-toolbar" style={{ marginTop: 20 }}>
+      {/* Compact Search Bar */}
+      <div className="adm-search-row">
         <div className="search-box">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" strokeWidth="2">
             <circle cx="11" cy="11" r="8" />
@@ -642,118 +874,186 @@ function AdminConsoleApp() {
             onChange={(e) => setSearchQuery(e.target.value)}
           />
         </div>
-
-        <div className="filter-bar">
-          {(['all', 'active', 'suspended', 'archived'] as const).map((st) => (
-            <button
-              key={st}
-              type="button"
-              className={`chip ${statusFilter === st ? 'active' : ''}`}
-              onClick={() => setStatusFilter(st)}
-            >
-              {st === 'all' ? 'Tutti' : st === 'active' ? 'Attivi' : st === 'suspended' ? 'Sospesi' : 'Archiviati'}
-            </button>
-          ))}
-        </div>
+        {(searchQuery || statusFilter !== 'all') && (
+          <button
+            type="button"
+            className="btn btn-mini btn-ghost"
+            onClick={() => { setSearchQuery(''); setStatusFilter('all'); }}
+          >
+            Mostra tutti ({workspaces.length})
+          </button>
+        )}
       </div>
 
       {/* Client Workspaces List */}
       {loadingList ? (
-        <div className="adm-empty">Caricamento profili clienti...</div>
+        <div className="adm-table-wrap" aria-busy="true" aria-label="Caricamento profili clienti">
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="adm-client-row adm-skeleton-row">
+              <div className="adm-skeleton-block" style={{ width: '42%', height: 18 }} />
+              <div className="adm-skeleton-block" style={{ width: '26%', height: 32 }} />
+            </div>
+          ))}
+        </div>
       ) : filteredWorkspaces.length === 0 ? (
         <div className="adm-empty">
-          <p>Nessun profilo cliente trovato.</p>
-          <button type="button" className="btn btn-primary" style={{ marginTop: 12 }} onClick={() => openCreateDrawer(false)}>
-            <span>+ Crea il primo profilo cliente</span>
+          <p>
+            {workspaces.length === 0
+              ? 'Nessun profilo cliente ancora configurato.'
+              : 'Nessun profilo corrisponde ai filtri attuali.'}
+          </p>
+          <button type="button" className="btn btn-primary" style={{ marginTop: 12 }} onClick={openCreateDrawer}>
+            <span>+ Crea profilo cliente</span>
           </button>
         </div>
       ) : (
         <div className="adm-table-wrap">
-          {filteredWorkspaces.map((ws) => (
-            <article key={ws.id} className="adm-client-row">
-              <div className="adm-client-main">
-                <div className="adm-swatch-pair" title={`Palette ${ws.brandPrimaryColor} / ${ws.brandSecondaryColor}`}>
-                  <span style={{ backgroundColor: ws.brandPrimaryColor }} />
-                  <span style={{ backgroundColor: ws.brandSecondaryColor }} />
-                </div>
-                <div className="adm-client-info">
-                  <div className="adm-client-head">
-                    <h3>{ws.workspaceTitle}</h3>
-                    <span className={`adm-status-text is-${ws.status}`}>
-                      {ws.status === 'active' ? 'Attivo' : ws.status === 'suspended' ? 'Sospeso' : 'Archiviato'}
-                    </span>
+          {filteredWorkspaces.map((ws) => {
+            const isCopied = copiedWsId === ws.id;
+            const isMenuOpen = openMenuWsId === ws.id;
+            return (
+              <article key={ws.id} className={`adm-client-row ${ws.status !== 'active' ? 'is-dimmed' : ''}`}>
+                <div className="adm-client-main">
+                  <div className="adm-swatch-pair" title={`Palette ${ws.brandPrimaryColor} / ${ws.brandSecondaryColor}`}>
+                    <span style={{ backgroundColor: ws.brandPrimaryColor }} />
+                    <span style={{ backgroundColor: ws.brandSecondaryColor }} />
                   </div>
-                  <div className="adm-meta-line">
-                    <span>{ws.clientName}</span>
-                    <span aria-hidden="true">·</span>
-                    <span>{ws.clientEmail}</span>
-                    <span aria-hidden="true">·</span>
-                    <span>{ws.enabledModules.length} moduli</span>
-                    <span aria-hidden="true">·</span>
-                    <span>{ws.googleIntegrations.length} app Google</span>
+                  <div className="adm-client-info">
+                    <div className="adm-client-head">
+                      <h3>{ws.workspaceTitle}</h3>
+                      <span className={`adm-status-text is-${ws.status}`}>
+                        {ws.status === 'active' ? 'Attivo' : ws.status === 'suspended' ? 'Sospeso' : 'Archiviato'}
+                      </span>
+                    </div>
+                    <div className="adm-meta-line">
+                      <span>{ws.clientName}</span>
+                      <span aria-hidden="true">·</span>
+                      <span>{ws.clientEmail}</span>
+                      <span aria-hidden="true">·</span>
+                      <span>{ws.enabledModules.length} moduli</span>
+                      <span aria-hidden="true">·</span>
+                      <span>{ws.googleIntegrations.length} app Google</span>
+                    </div>
+                    {ws.adminNotes && <p className="adm-note-preview">{ws.adminNotes}</p>}
                   </div>
-                  {ws.adminNotes && <p className="adm-note-preview">{ws.adminNotes}</p>}
                 </div>
-              </div>
 
-              <div className="adm-row-actions">
-                <a href={`./lavagna.html?workspace=${encodeURIComponent(ws.id)}`} className="btn btn-mini">
-                  Lavagna
-                </a>
-                <a href={`./index.html?workspace=${encodeURIComponent(ws.id)}`} className="btn btn-mini btn-ghost">
-                  Hub
-                </a>
-                <button type="button" className="btn btn-mini" onClick={() => handleCopyLink(ws)}>
-                  Copia Link
-                </button>
-                <button type="button" className="btn btn-mini btn-cloud" onClick={() => requestSendInviteEmail(ws)}>
-                  Invito Gmail
-                </button>
-                <button type="button" className="btn btn-mini btn-ghost" onClick={() => requestCreateClientDocBrief(ws)}>
-                  Scheda Docs
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-mini"
-                  onClick={() => handleQuickStatusChange(ws, ws.status === 'active' ? 'suspended' : 'active')}
-                >
-                  {ws.status === 'active' ? 'Sospendi' : 'Riattiva'}
-                </button>
-                <button type="button" className="btn btn-mini" onClick={() => openEditDrawer(ws)}>
-                  Personalizza
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-mini btn-ghost"
-                  style={{ color: 'var(--color-primary)' }}
-                  onClick={() => requestDeleteWorkspace(ws)}
-                >
-                  Elimina
-                </button>
-              </div>
-            </article>
-          ))}
+                {/* Focused 3 Primary Controls + Grouped Overflow Menu */}
+                <div className="adm-row-actions">
+                  <a href={`./lavagna.html?workspace=${encodeURIComponent(ws.id)}`} className="btn btn-mini">
+                    Apri Lavagna
+                  </a>
+                  <button
+                    type="button"
+                    className={`btn btn-mini ${isCopied ? 'is-copied-btn' : ''}`}
+                    onClick={() => handleCopyLink(ws)}
+                  >
+                    {isCopied ? 'Copiato ✓' : 'Copia Link'}
+                  </button>
+                  <button type="button" className="btn btn-mini btn-ghost" onClick={() => openEditDrawer(ws)}>
+                    Personalizza
+                  </button>
+
+                  <div className="adm-menu-wrap">
+                    <button
+                      type="button"
+                      className="btn btn-mini btn-ghost"
+                      aria-haspopup="menu"
+                      aria-expanded={isMenuOpen}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setOpenMenuWsId(isMenuOpen ? null : ws.id);
+                      }}
+                    >
+                      Altro ▾
+                    </button>
+                    {isMenuOpen && (
+                      <div className="adm-dropdown-menu" role="menu">
+                        <a
+                          href={`./index.html?workspace=${encodeURIComponent(ws.id)}`}
+                          className="adm-dropdown-item"
+                          role="menuitem"
+                        >
+                          Apri Hub completo
+                        </a>
+                        <button
+                          type="button"
+                          className="adm-dropdown-item"
+                          role="menuitem"
+                          onClick={() => requestSendInviteEmail(ws)}
+                        >
+                          Invia invito Gmail
+                        </button>
+                        <button
+                          type="button"
+                          className="adm-dropdown-item"
+                          role="menuitem"
+                          onClick={() => requestCreateClientDocBrief(ws)}
+                        >
+                          Crea scheda Google Docs
+                        </button>
+                        <div className="adm-dropdown-sep" role="separator" />
+                        <button
+                          type="button"
+                          className="adm-dropdown-item"
+                          role="menuitem"
+                          onClick={() => handleQuickStatusChange(ws, ws.status === 'active' ? 'suspended' : 'active')}
+                        >
+                          {ws.status === 'active' ? 'Sospendi accesso' : 'Riattiva accesso'}
+                        </button>
+                        <button
+                          type="button"
+                          className="adm-dropdown-item is-danger"
+                          role="menuitem"
+                          onClick={() => requestDeleteWorkspace(ws)}
+                        >
+                          Elimina profilo
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </article>
+            );
+          })}
         </div>
       )}
 
-      {/* Drawer: Create / Edit Client Workspace */}
+      {/* Drawer: Streamlined Client Configurator with Presets & Live Preview */}
       {drawerOpen && (
         <div
           className="drawer-overlay open"
           role="dialog"
           aria-modal="true"
-          onClick={(e) => { if (e.target === e.currentTarget) setDrawerOpen(false); }}
+          onClick={(e) => { if (e.target === e.currentTarget && !saving) setDrawerOpen(false); }}
         >
-          <div className="side-sheet" style={{ maxWidth: 520 }}>
+          <div className="side-sheet" style={{ maxWidth: 540 }}>
             <div>
               <div className="sheet-header">
-                <h2>{editingWsId ? 'Personalizza Profilo Cliente' : 'Nuovo Workspace Cliente'}</h2>
-                <button type="button" className="btn btn-mini" onClick={() => setDrawerOpen(false)}>
+                <h2>{editingWsId ? 'Personalizza Profilo' : 'Nuovo Workspace Cliente'}</h2>
+                <button type="button" className="btn btn-mini" onClick={() => setDrawerOpen(false)} disabled={saving}>
                   Chiudi
                 </button>
               </div>
 
+              {/* Live Brand Header Preview */}
+              <div className="adm-preview-card" aria-label="Anteprima testata cliente">
+                <div className="adm-preview-top">
+                  <span className="adm-preview-mark" style={{ backgroundColor: previewPrimary }}>W</span>
+                  <div className="adm-preview-text">
+                    <strong>{previewTitle}</strong>
+                    <span>
+                      {formState.enabledModules.length} moduli · {formState.googleIntegrations.length} app Google
+                    </span>
+                  </div>
+                  <span className="adm-preview-accent" style={{ color: previewSecondary }}>
+                    {formState.status === 'active' ? 'Attivo' : formState.status === 'suspended' ? 'Sospeso' : 'Archiviato'}
+                  </span>
+                </div>
+              </div>
+
               <form onSubmit={handleSaveWorkspace}>
+                {/* Step 1: Core Identity (Always visible) */}
                 <div className="form-grid" style={{ marginTop: 0, marginBottom: 14 }}>
                   <div className="form-group">
                     <label htmlFor="admClientName">Nome Cliente / Studio</label>
@@ -763,9 +1063,10 @@ function AdminConsoleApp() {
                       className="form-control"
                       maxLength={120}
                       required
+                      autoFocus
                       placeholder="Es. Studio Bianchi"
                       value={formState.clientName}
-                      onChange={(e) => setFormState((s) => ({ ...s, clientName: e.target.value }))}
+                      onChange={(e) => handleClientNameChange(e.target.value)}
                     />
                   </div>
                   <div className="form-group">
@@ -784,72 +1085,43 @@ function AdminConsoleApp() {
                 </div>
 
                 <div className="form-group">
-                  <label htmlFor="admWsTitle">Titolo Personalizzato del Prodotto</label>
+                  <label htmlFor="admWsTitle">Titolo del Prodotto</label>
                   <input
                     id="admWsTitle"
                     type="text"
                     className="form-control"
                     maxLength={120}
                     required
-                    placeholder="Es. Studio Bianchi — Desk Operativo"
+                    placeholder="Es. Studio Bianchi — Workspace"
                     value={formState.workspaceTitle}
-                    onChange={(e) => setFormState((s) => ({ ...s, workspaceTitle: e.target.value }))}
+                    onChange={(e) => {
+                      setTitleManuallyEdited(true);
+                      setFormState((s) => ({ ...s, workspaceTitle: e.target.value }));
+                    }}
                   />
                 </div>
 
+                {/* Step 2: 1-Click Preset Selector */}
                 <div className="form-group">
-                  <label htmlFor="admWelcome">Messaggio di Benvenuto</label>
-                  <textarea
-                    id="admWelcome"
-                    className="form-control"
-                    rows={2}
-                    maxLength={320}
-                    value={formState.welcomeMessage}
-                    onChange={(e) => setFormState((s) => ({ ...s, welcomeMessage: e.target.value }))}
-                  />
-                </div>
-
-                <div className="form-grid" style={{ marginTop: 0, marginBottom: 14 }}>
-                  <div className="form-group">
-                    <label htmlFor="admColor1">Colore Primario (Accento)</label>
-                    <div className="adm-color-input">
-                      <input
-                        id="admColor1"
-                        type="color"
-                        value={formState.brandPrimaryColor}
-                        onChange={(e) => setFormState((s) => ({ ...s, brandPrimaryColor: e.target.value }))}
-                      />
-                      <input
-                        type="text"
-                        className="form-control"
-                        maxLength={7}
-                        value={formState.brandPrimaryColor}
-                        onChange={(e) => setFormState((s) => ({ ...s, brandPrimaryColor: e.target.value }))}
-                      />
-                    </div>
-                  </div>
-                  <div className="form-group">
-                    <label htmlFor="admColor2">Colore Secondario</label>
-                    <div className="adm-color-input">
-                      <input
-                        id="admColor2"
-                        type="color"
-                        value={formState.brandSecondaryColor}
-                        onChange={(e) => setFormState((s) => ({ ...s, brandSecondaryColor: e.target.value }))}
-                      />
-                      <input
-                        type="text"
-                        className="form-control"
-                        maxLength={7}
-                        value={formState.brandSecondaryColor}
-                        onChange={(e) => setFormState((s) => ({ ...s, brandSecondaryColor: e.target.value }))}
-                      />
-                    </div>
+                  <label>Pacchetto rapido</label>
+                  <div className="adm-preset-grid" role="group" aria-label="Seleziona pacchetto moduli">
+                    {WORKSPACE_PRESETS.map((preset) => (
+                      <button
+                        key={preset.id}
+                        type="button"
+                        className={`adm-preset-btn ${activePresetId === preset.id ? 'is-active' : ''}`}
+                        onClick={() => applyPreset(preset)}
+                      >
+                        <strong>{preset.label}</strong>
+                        <span>{preset.hint}</span>
+                      </button>
+                    ))}
                   </div>
                 </div>
 
+                {/* Step 3: Modules Grid */}
                 <div className="form-group">
-                  <label>Moduli Abilitati per questo Cliente ({formState.enabledModules.length})</label>
+                  <label>Moduli abilitati ({formState.enabledModules.length})</label>
                   <div className="adm-check-grid">
                     {HUB_MODULES.map((mod) => {
                       const active = formState.enabledModules.includes(mod.id);
@@ -867,54 +1139,153 @@ function AdminConsoleApp() {
                   </div>
                 </div>
 
-                <div className="form-group">
-                  <label>Integrazioni Google Workspace consentite</label>
-                  <div className="adm-check-grid is-compact">
-                    {GOOGLE_INTEGRATIONS.map((g) => {
-                      const active = formState.googleIntegrations.includes(g.id);
-                      return (
-                        <label key={g.id} className={`adm-check-item ${active ? 'is-checked' : ''}`}>
+                {/* Progressive Disclosure Toggle for Brand, Google Apps, Status & Notes */}
+                <button
+                  type="button"
+                  className="adm-advanced-toggle"
+                  aria-expanded={showAdvancedDrawer}
+                  onClick={() => setShowAdvancedDrawer((v) => !v)}
+                >
+                  <span>
+                    {showAdvancedDrawer
+                      ? 'Nascondi personalizzazione avanzata'
+                      : 'Personalizza colori, app Google, messaggio e note'}
+                  </span>
+                  <span aria-hidden="true">{showAdvancedDrawer ? '▴' : '▾'}</span>
+                </button>
+
+                {showAdvancedDrawer && (
+                  <div className="adm-advanced-panel">
+                    <div className="form-group">
+                      <label>Palette rapida</label>
+                      <div className="adm-palette-row">
+                        {CURATED_PALETTES.map((pal) => {
+                          const isCurrent =
+                            formState.brandPrimaryColor.toLowerCase() === pal.primary.toLowerCase() &&
+                            formState.brandSecondaryColor.toLowerCase() === pal.secondary.toLowerCase();
+                          return (
+                            <button
+                              key={pal.name}
+                              type="button"
+                              className={`adm-palette-btn ${isCurrent ? 'is-active' : ''}`}
+                              title={pal.name}
+                              onClick={() =>
+                                setFormState((s) => ({
+                                  ...s,
+                                  brandPrimaryColor: pal.primary,
+                                  brandSecondaryColor: pal.secondary,
+                                }))
+                              }
+                            >
+                              <span style={{ backgroundColor: pal.primary }} />
+                              <span style={{ backgroundColor: pal.secondary }} />
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div className="form-grid" style={{ marginTop: 0, marginBottom: 14 }}>
+                      <div className="form-group">
+                        <label htmlFor="admColor1">Colore Primario</label>
+                        <div className="adm-color-input">
                           <input
-                            type="checkbox"
-                            checked={active}
-                            onChange={() => toggleGoogleIntegration(g.id)}
+                            id="admColor1"
+                            type="color"
+                            value={previewPrimary}
+                            onChange={(e) => setFormState((s) => ({ ...s, brandPrimaryColor: e.target.value }))}
                           />
-                          <span>{g.label}</span>
-                        </label>
-                      );
-                    })}
+                          <input
+                            type="text"
+                            className="form-control"
+                            maxLength={7}
+                            value={formState.brandPrimaryColor}
+                            onChange={(e) => setFormState((s) => ({ ...s, brandPrimaryColor: e.target.value }))}
+                          />
+                        </div>
+                      </div>
+                      <div className="form-group">
+                        <label htmlFor="admColor2">Colore Secondario</label>
+                        <div className="adm-color-input">
+                          <input
+                            id="admColor2"
+                            type="color"
+                            value={previewSecondary}
+                            onChange={(e) => setFormState((s) => ({ ...s, brandSecondaryColor: e.target.value }))}
+                          />
+                          <input
+                            type="text"
+                            className="form-control"
+                            maxLength={7}
+                            value={formState.brandSecondaryColor}
+                            onChange={(e) => setFormState((s) => ({ ...s, brandSecondaryColor: e.target.value }))}
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="form-group">
+                      <label htmlFor="admWelcome">Messaggio di Benvenuto</label>
+                      <textarea
+                        id="admWelcome"
+                        className="form-control"
+                        rows={2}
+                        maxLength={320}
+                        value={formState.welcomeMessage}
+                        onChange={(e) => setFormState((s) => ({ ...s, welcomeMessage: e.target.value }))}
+                      />
+                    </div>
+
+                    <div className="form-group">
+                      <label>Integrazioni Google Workspace ({formState.googleIntegrations.length})</label>
+                      <div className="adm-check-grid is-compact">
+                        {GOOGLE_INTEGRATIONS.map((g) => {
+                          const active = formState.googleIntegrations.includes(g.id);
+                          return (
+                            <label key={g.id} className={`adm-check-item ${active ? 'is-checked' : ''}`}>
+                              <input
+                                type="checkbox"
+                                checked={active}
+                                onChange={() => toggleGoogleIntegration(g.id)}
+                              />
+                              <span>{g.label}</span>
+                            </label>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div className="form-group">
+                      <label htmlFor="admStatus">Stato Accesso</label>
+                      <select
+                        id="admStatus"
+                        className="form-control"
+                        value={formState.status}
+                        onChange={(e) => setFormState((s) => ({ ...s, status: e.target.value as WorkspaceStatus }))}
+                      >
+                        <option value="active">Attivo (accesso consentito)</option>
+                        <option value="suspended">Sospeso (accesso bloccato)</option>
+                        <option value="archived">Archiviato</option>
+                      </select>
+                    </div>
+
+                    <div className="form-group" style={{ marginBottom: 0 }}>
+                      <label htmlFor="admNotes">Note Interne (visibili solo a te)</label>
+                      <textarea
+                        id="admNotes"
+                        className="form-control"
+                        rows={2}
+                        maxLength={1000}
+                        placeholder="Piano concordato, richieste del cliente, scadenza..."
+                        value={formState.adminNotes}
+                        onChange={(e) => setFormState((s) => ({ ...s, adminNotes: e.target.value }))}
+                      />
+                    </div>
                   </div>
-                </div>
+                )}
 
-                <div className="form-group">
-                  <label htmlFor="admStatus">Stato Accesso</label>
-                  <select
-                    id="admStatus"
-                    className="form-control"
-                    value={formState.status}
-                    onChange={(e) => setFormState((s) => ({ ...s, status: e.target.value as WorkspaceStatus }))}
-                  >
-                    <option value="active">Attivo (accesso consentito)</option>
-                    <option value="suspended">Sospeso (accesso bloccato)</option>
-                    <option value="archived">Archiviato</option>
-                  </select>
-                </div>
-
-                <div className="form-group">
-                  <label htmlFor="admNotes">Note Interne (visibili solo a te)</label>
-                  <textarea
-                    id="admNotes"
-                    className="form-control"
-                    rows={2}
-                    maxLength={1000}
-                    placeholder="Piano concordato, richieste del cliente, scadenza..."
-                    value={formState.adminNotes}
-                    onChange={(e) => setFormState((s) => ({ ...s, adminNotes: e.target.value }))}
-                  />
-                </div>
-
-                <button type="submit" className="btn btn-primary" style={{ width: '100%' }} disabled={saving}>
-                  <span>{saving ? 'Salvataggio...' : editingWsId ? 'Salva Modifiche' : 'Crea Workspace Personalizzato'}</span>
+                <button type="submit" className="btn btn-primary" style={{ width: '100%', marginTop: 14 }} disabled={saving}>
+                  <span>{saving ? 'Salvataggio...' : editingWsId ? 'Salva Modifiche' : 'Crea Workspace Cliente'}</span>
                 </button>
               </form>
             </div>
@@ -936,6 +1307,19 @@ function AdminConsoleApp() {
             <ul className="adm-modal-details">
               {confirmState.details.map((d, idx) => <li key={idx}>{d}</li>)}
             </ul>
+            {confirmState.editableNoteLabel && (
+              <div className="form-group" style={{ marginBottom: 16 }}>
+                <label htmlFor="admConfirmNote">{confirmState.editableNoteLabel}</label>
+                <textarea
+                  id="admConfirmNote"
+                  className="form-control"
+                  rows={3}
+                  maxLength={400}
+                  value={confirmNote}
+                  onChange={(e) => setConfirmNote(e.target.value)}
+                />
+              </div>
+            )}
             <div className="adm-modal-actions">
               <button type="button" className="btn btn-ghost" onClick={() => setConfirmState(null)} disabled={confirmBusy}>
                 Annulla

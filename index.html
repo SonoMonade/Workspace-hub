@@ -151,10 +151,66 @@
       font-size: 0.875rem;
       max-width: 42ch;
     }
-    @media (min-width: 901px) {
-      #filterBar {
-        display: none;
-      }
+    .hub-pulse-bar {
+      display: none;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 14px;
+      padding: 16px 20px;
+      margin-bottom: 24px;
+      background-color: var(--bg-surface);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-card);
+    }
+    .hub-pulse-main {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+      flex: 1 1 280px;
+    }
+    .hub-pulse-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 10px;
+    }
+    .hub-pulse-head strong {
+      font-size: 0.92rem;
+      color: var(--color-ink);
+    }
+    .hub-pulse-stats {
+      font-size: 0.82rem;
+      color: var(--color-secondary);
+      font-weight: 500;
+      font-variant-numeric: tabular-nums;
+    }
+    .hub-pulse-preview {
+      font-size: 0.84rem;
+      color: var(--color-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .hub-pulse-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .tool-card.is-clickable {
+      cursor: pointer;
+    }
+    .tool-card.is-clickable:hover .card-open-link {
+      color: var(--color-primary);
+    }
+    .tool-card.is-clickable:hover .card-open-arrow {
+      transform: translateX(3px);
+    }
+    .card-open-arrow {
+      display: inline-block;
+      transition: transform 150ms var(--ease-out);
     }
   </style>
 </head>
@@ -288,17 +344,20 @@
       <div class="top-bar-inner">
         <a href="./index.html" class="brand-wordmark">
           <span class="brand-mark-dot">W</span>
-          Workspace Hub
+          <span id="brandWordmarkTitle">Workspace Hub</span>
         </a>
 
-        <nav class="top-nav" id="railNavItems" aria-label="Navigazione sezioni"></nav>
+        <nav class="top-nav" aria-label="Navigazione principale">
+          <a href="./index.html" class="nav-link-btn active">Dashboard</a>
+          <a href="./lavagna.html" class="nav-link-btn" id="navLavagnaLink">Lavagna</a>
+          <a href="./calendario.html" class="nav-link-btn" id="navCalendarioLink">Calendario</a>
+          <a href="./finanza.html" class="nav-link-btn" id="navFinanzaLink">Finanza</a>
+          <a href="./admin.html" class="nav-link-btn" id="openAdminBackendBtn" style="display: none;">Backend Admin</a>
+        </nav>
 
         <div class="top-actions">
           <input type="file" id="importJsonInput" accept=".json" style="display: none;">
-          <a href="./lavagna.html" class="btn btn-ghost">Lavagna</a>
-          <a href="./admin.html" class="btn btn-ghost" id="openAdminBackendBtn">Backend Admin</a>
-          <button type="button" class="btn btn-ghost" id="openUserProfileBtn">Profilo</button>
-          <button type="button" class="btn btn-primary" id="openDrawerBtn"><span>+ Nuovo</span></button>
+          <a href="./lavagna.html" class="btn btn-primary" id="topPrimaryLavagnaCta"><span>Apri Lavagna</span></a>
         </div>
       </div>
     </header>
@@ -307,10 +366,13 @@
       <div class="section-header">
         <div>
           <h1 id="workspaceGreetingTitle">Workspace Hub</h1>
-          <p id="workspaceUserSubtitle">Strumenti personali organizzati per area d'uso</p>
+          <p id="workspaceUserSubtitle">Strumenti operativi organizzati per area d'uso</p>
         </div>
         <span class="badge" id="counterBadge">0 strumenti</span>
       </div>
+
+      <!-- Riepilogo Live della Lavagna Operativa (popolato da hub-tenant.ts quando autenticato) -->
+      <section class="hub-pulse-bar" id="tenantTodayPulse" aria-label="Riepilogo giornaliero"></section>
 
       <div class="workspace-toolbar">
         <div class="search-box">
@@ -321,29 +383,31 @@
           <input type="search" id="searchInput" placeholder="Cerca strumento o funzione..." aria-label="Cerca strumento">
           <span class="search-kbd" aria-hidden="true">/</span>
         </div>
-        <div class="filter-bar" id="filterBar"></div>
+        <div class="filter-bar" id="filterBar" role="group" aria-label="Filtra per area"></div>
       </div>
 
       <p class="meta-tag" id="sectionPurposeCompact" style="display: none; margin-bottom: 20px;"></p>
 
       <section class="tools-grid" id="toolsGrid"></section>
 
-      <!-- Barra discreta stato salvataggio e sync -->
-      <div class="sync-status-bar">
+      <!-- Barra discreta utilità, profilo e backup -->
+      <div class="sync-status-bar" id="localSyncStatusBar">
         <div class="sync-status-info">
           <span class="status-dot" id="syncStatusDot"></span>
           <span id="syncStatusText"><strong>Modalità Locale:</strong> dati salvati su questo browser</span>
         </div>
         <div class="top-actions">
+          <button type="button" class="btn btn-mini btn-ghost" id="openUserProfileBtn">Profilo</button>
+          <button type="button" class="btn btn-mini btn-ghost" id="openDrawerBtn">+ Modulo</button>
           <button type="button" class="btn btn-mini" id="quickPullCloudBtn" style="display: none;">Aggiorna</button>
-          <button type="button" class="btn btn-mini" id="quickSyncNowBtn">Scarica Backup</button>
+          <button type="button" class="btn btn-mini" id="quickSyncNowBtn">Backup</button>
           <button type="button" class="btn btn-mini btn-cloud" id="openCloudDrawerBtn">Sync & Cloud</button>
         </div>
       </div>
     </main>
 
     <footer class="minimal-footer">
-      <span>Workspace Hub · Dati locali sul tuo dispositivo</span>
+      <span>Workspace Hub</span>
       <span>Scorciatoia ricerca: / oppure Ctrl+K</span>
     </footer>
   </div>
@@ -701,6 +765,17 @@
       applyClientWorkspace: (ws, isAdminUser) => {
         activeTenantWorkspace = ws;
         activeTenantIsAdmin = !!isAdminUser;
+        // Also align top nav module links with tenant enabledModules
+        const navCal = document.getElementById('navCalendarioLink');
+        const navFin = document.getElementById('navFinanzaLink');
+        if (ws && Array.isArray(ws.enabledModules)) {
+          if (navCal) navCal.style.display = ws.enabledModules.includes('calendario') ? '' : 'none';
+          if (navFin) navFin.style.display = ws.enabledModules.includes('finanza') ? '' : 'none';
+        } else {
+          if (navCal) navCal.style.display = '';
+          if (navFin) navFin.style.display = '';
+        }
+        renderNavigationAndFilters();
         renderGrid();
       }
     };
@@ -709,7 +784,6 @@
     const searchInput = document.getElementById('searchInput');
     const counterBadge = document.getElementById('counterBadge');
     const filterBar = document.getElementById('filterBar');
-    const railNavItems = document.getElementById('railNavItems');
     const toolCategorySelect = document.getElementById('toolCategory');
 
     function showToast(msg) {
@@ -1104,16 +1178,48 @@
       }
     }
 
-    function renderNavigationAndFilters() {
-      railNavItems.innerHTML = `<button type="button" class="nav-link-btn ${currentCategory === 'all' ? 'active' : ''}" data-filter="all">Tutti</button><button type="button" class="nav-link-btn ${currentCategory === 'favorites' ? 'active' : ''}" data-filter="favorites">Preferiti</button>`;
-      workspaceState.sections.forEach(sec => {
-        railNavItems.innerHTML += `<button type="button" class="nav-link-btn ${currentCategory === sec.id ? 'active' : ''}" data-filter="${sec.id}">${sec.shortLabel || sec.label}</button>`;
+    function getAllowedTools() {
+      return workspaceState.tools.filter((tool) => {
+        const modKey = tool.moduleId || String(tool.url || '').replace('./', '').replace('.html', '');
+        if (modKey === 'admin' && !activeTenantIsAdmin) return false;
+        if (activeTenantWorkspace && Array.isArray(activeTenantWorkspace.enabledModules)) {
+          if (modKey !== 'admin' && !activeTenantWorkspace.enabledModules.includes(modKey)) return false;
+        }
+        return true;
       });
+    }
 
-      filterBar.innerHTML = `<button type="button" class="chip ${currentCategory === 'all' ? 'active' : ''}" data-filter="all">Tutti</button><button type="button" class="chip ${currentCategory === 'favorites' ? 'active' : ''}" data-filter="favorites">Preferiti</button>`;
-      workspaceState.sections.forEach(sec => {
-        filterBar.innerHTML += `<button type="button" class="chip ${currentCategory === sec.id ? 'active' : ''}" data-filter="${sec.id}">${sec.shortLabel || sec.label}</button>`;
-      });
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function renderNavigationAndFilters() {
+      const allowedTools = getAllowedTools();
+      const activeSectionIds = new Set(allowedTools.map(t => t.category));
+      const visibleSections = workspaceState.sections.filter(sec => activeSectionIds.has(sec.id));
+
+      if (currentCategory !== 'all' && currentCategory !== 'favorites' && !activeSectionIds.has(currentCategory)) {
+        currentCategory = 'all';
+      }
+
+      const favCount = allowedTools.filter(t => getFavoriteIds().includes(t.id)).length;
+      filterBar.innerHTML = '';
+
+      if (visibleSections.length > 1 || favCount > 0) {
+        let html = `<button type="button" class="chip ${currentCategory === 'all' ? 'active' : ''}" data-filter="all">Tutti</button>`;
+        if (favCount > 0 || currentCategory === 'favorites') {
+          html += `<button type="button" class="chip ${currentCategory === 'favorites' ? 'active' : ''}" data-filter="favorites">Preferiti (${favCount})</button>`;
+        }
+        visibleSections.forEach(sec => {
+          html += `<button type="button" class="chip ${currentCategory === sec.id ? 'active' : ''}" data-filter="${escapeHtml(sec.id)}">${escapeHtml(sec.shortLabel || sec.label)}</button>`;
+        });
+        filterBar.innerHTML = html;
+      }
 
       toolCategorySelect.innerHTML = '';
       workspaceState.sections.forEach(sec => {
@@ -1125,7 +1231,7 @@
 
       updateSectionPurposeBanner();
 
-      document.querySelectorAll('[data-filter]').forEach(btn => {
+      filterBar.querySelectorAll('[data-filter]').forEach(btn => {
         btn.addEventListener('click', () => {
           currentCategory = btn.getAttribute('data-filter');
           renderNavigationAndFilters();
@@ -1137,15 +1243,11 @@
     function renderGrid() {
       const query = searchInput.value.toLowerCase().trim();
       const favIds = getFavoriteIds();
+      const allowedTools = getAllowedTools();
       toolsGrid.innerHTML = '';
       let visibleCount = 0;
 
-      workspaceState.tools.forEach((tool) => {
-        if (activeTenantWorkspace && Array.isArray(activeTenantWorkspace.enabledModules)) {
-          const modKey = tool.moduleId || String(tool.url || '').replace('./', '').replace('.html', '');
-          if (modKey === 'admin' && !activeTenantIsAdmin) return;
-          if (modKey !== 'admin' && !activeTenantWorkspace.enabledModules.includes(modKey)) return;
-        }
+      allowedTools.forEach((tool) => {
         const isFav = favIds.includes(tool.id);
         const matchesCategory = (
           currentCategory === 'all' ||
@@ -1164,25 +1266,30 @@
             ? `./lavagna.html?workspace=${encodeURIComponent(activeTenantWorkspace.id)}`
             : tool.url;
           const card = document.createElement('article');
-          card.className = 'tool-card';
+          card.className = 'tool-card is-clickable';
+          card.setAttribute('data-href', targetUrl);
           card.innerHTML = `
             <div>
               <div class="card-top">
                 <div class="card-kicker-row">
                   <span class="card-index">${indexLabel}</span>
                   <span>·</span>
-                  <span>${tool.badge}</span>
+                  <span>${escapeHtml(tool.badge)}</span>
                 </div>
                 <button type="button" class="favorite-star-btn ${isFav ? 'active' : ''}" data-fav-id="${tool.id}" aria-label="${isFav ? 'Rimuovi dai preferiti' : 'Aggiungi ai preferiti'}" title="${isFav ? 'Rimuovi dai preferiti' : 'Aggiungi ai preferiti'}">${isFav ? '★' : '☆'}</button>
               </div>
-              <h2>${tool.title}</h2>
-              <p class="card-desc">${tool.desc}</p>
+              <h2>${escapeHtml(tool.title)}</h2>
+              <p class="card-desc">${escapeHtml(tool.desc)}</p>
             </div>
             <div class="card-footer">
-              <span class="meta-tag">${tool.status}</span>
-              <a href="${targetUrl}" class="card-open-link">Apri <span aria-hidden="true">→</span></a>
+              <span class="meta-tag">${escapeHtml(tool.status)}</span>
+              <a href="${escapeHtml(targetUrl)}" class="card-open-link">Apri <span class="card-open-arrow" aria-hidden="true">→</span></a>
             </div>
           `;
+          card.addEventListener('click', (e) => {
+            if (e.target && e.target.closest('button, a')) return;
+            window.location.href = targetUrl;
+          });
           toolsGrid.appendChild(card);
         }
       });
@@ -1212,6 +1319,7 @@
           e.preventDefault();
           e.stopPropagation();
           toggleFavorite(Number(btn.getAttribute('data-fav-id')));
+          renderNavigationAndFilters();
         });
       });
 
