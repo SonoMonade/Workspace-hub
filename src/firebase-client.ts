@@ -10,6 +10,9 @@ import {
   doc,
   getDocFromServer,
   getFirestore,
+  initializeFirestore,
+  type Firestore,
+  type FirestoreSettings,
   type Timestamp,
 } from 'firebase/firestore';
 import firebaseConfig from '../firebase-applet-config.json';
@@ -29,7 +32,42 @@ export const WORKSPACE_SCOPES = [
 
 export const app = getApps().length ? getApps()[0] : initializeApp(firebaseConfig);
 export const auth = getAuth(app);
-export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
+
+function initDb(): Firestore {
+  try {
+    // Force classic XHR long-polling (disabling Fetch streaming) so proxies,
+    // mobile carriers, Safari, and iframes never buffer WebChannel indefinitely.
+    const settings = {
+      experimentalForceLongPolling: true,
+      useFetchStreams: false,
+    } as FirestoreSettings;
+    return initializeFirestore(app, settings, firebaseConfig.firestoreDatabaseId);
+  } catch {
+    return getFirestore(app, firebaseConfig.firestoreDatabaseId);
+  }
+}
+
+export const db = initDb();
+
+export function formatFirebaseAuthError(err: unknown): string {
+  const code =
+    typeof err === 'object' && err !== null && 'code' in err
+      ? String((err as { code?: unknown }).code || '')
+      : '';
+  if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+    return 'Finestra di accesso chiusa prima del completamento. Riprova.';
+  }
+  if (code === 'auth/popup-blocked') {
+    return 'Il browser ha bloccato il popup di accesso Google. Consenti i popup per questo sito e riprova.';
+  }
+  if (code === 'auth/unauthorized-domain') {
+    return `Dominio non autorizzato in Firebase Authentication (${window.location.hostname}). Aggiungi questo dominio tra i domini autorizzati nella console Firebase.`;
+  }
+  if (code === 'auth/network-request-failed') {
+    return 'Errore di rete durante l’accesso Google. Verifica la connessione e riprova.';
+  }
+  return err instanceof Error ? err.message : 'Accesso Google non riuscito. Riprova.';
+}
 
 // Startup connection check (mandatory per Firebase skill)
 async function testConnection() {

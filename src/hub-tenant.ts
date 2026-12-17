@@ -14,6 +14,7 @@ import {
   applyWorkspaceBranding,
   auth,
   db,
+  formatFirebaseAuthError,
   handleFirestoreError,
   isSuperAdminEmail,
   OperationType,
@@ -32,7 +33,37 @@ interface HubTenantBridge {
 declare global {
   interface Window {
     WorkspaceHubTenantBridge?: HubTenantBridge;
+    __HUB_TENANT_BOOTED__?: boolean;
   }
+}
+
+window.__HUB_TENANT_BOOTED__ = true;
+
+function withTimeout<T>(promise: Promise<T>, ms: number, fallback: T): Promise<T> {
+  return new Promise<T>((resolve) => {
+    let settled = false;
+    const timer = window.setTimeout(() => {
+      if (!settled) {
+        settled = true;
+        resolve(fallback);
+      }
+    }, ms);
+    promise
+      .then((val) => {
+        if (!settled) {
+          settled = true;
+          window.clearTimeout(timer);
+          resolve(val);
+        }
+      })
+      .catch(() => {
+        if (!settled) {
+          settled = true;
+          window.clearTimeout(timer);
+          resolve(fallback);
+        }
+      });
+  });
 }
 
 function toLocalDateIso(d: Date): string {
@@ -315,11 +346,7 @@ function renderUnauthenticatedGate(urlWsId: string | null) {
           await signInWithGoogle(false);
         } catch (err) {
           gBtn.disabled = false;
-          errNode = createErrorBox(
-            err instanceof Error && !err.message.includes('popup-closed')
-              ? err.message
-              : 'Accesso annullato. Riprova quando sei pronto.'
-          );
+          errNode = createErrorBox(formatFirebaseAuthError(err));
           container.insertBefore(errNode, gBtn);
         }
       });
@@ -356,7 +383,7 @@ function renderUnauthenticatedGate(urlWsId: string | null) {
             await signInWithGoogle(false);
           } catch (err) {
             pendingSignupDraft = null;
-            throw err;
+            throw new Error(formatFirebaseAuthError(err));
           }
         },
       });
@@ -628,38 +655,46 @@ function renderTodayPulse(
 async function resolveAdminFlag(user: User): Promise<boolean> {
   if (!user.email) return false;
   if (isSuperAdminEmail(user.email) && user.emailVerified) return true;
-  try {
-    const aSnap = await getDoc(doc(db, 'admins', user.uid));
-    return aSnap.exists();
-  } catch {
-    return false;
-  }
+  const aSnap = await withTimeout(getDoc(doc(db, 'admins', user.uid)), 8000, null);
+  return Boolean(aSnap && aSnap.exists());
 }
 
 async function resolveWorkspaceAndRender(user: User) {
   const urlWsId = new URLSearchParams(window.location.search).get('workspace');
-  const isAdmin = await resolveAdminFlag(user);
+  const isSuperAdmin = Boolean(user.email && isSuperAdminEmail(user.email) && user.emailVerified);
+
+  // Instant unlock for Super Admin so slow/blocked Firestore never stalls entry
+  if (isSuperAdmin) {
+    pendingSignupDraft = null;
+    setElDisplay('openAdminBackendBtn', 'inline-flex');
+    showWorkspaceShell(true);
+    setElText('workspaceGreetingTitle', `Workspace di ${user.displayName || 'Amministratore'}`);
+    setElText('workspaceUserSubtitle', 'Console amministrativa e strumenti operativi completi.');
+    window.WorkspaceHubTenantBridge?.applyClientWorkspace(null, true);
+    setElDisplay('localSyncStatusBar', 'flex');
+    renderTodayPulse(null, [], './lavagna.html', user.email || '', true);
+  }
+
+  const isAdmin = isSuperAdmin ? true : await resolveAdminFlag(user);
   setElDisplay('openAdminBackendBtn', isAdmin ? 'inline-flex' : 'none');
 
   let targetWs: ClientWorkspaceDoc | null = null;
-  try {
-    if (urlWsId) {
-      const snap = await getDoc(doc(db, 'workspaces', urlWsId));
-      if (snap.exists()) {
-        targetWs = { id: snap.id, ...(snap.data() as Omit<ClientWorkspaceDoc, 'id'>) };
-      }
-    } else {
-      const q = query(
-        collection(db, 'workspaces'),
-        where('clientEmail', '==', (user.email || '').toLowerCase()),
-        limit(5)
-      );
-      const snaps = await getDocs(q);
+  if (urlWsId) {
+    const snap = await withTimeout(getDoc(doc(db, 'workspaces', urlWsId)), 8000, null);
+    if (snap && snap.exists()) {
+      targetWs = { id: snap.id, ...(snap.data() as Omit<ClientWorkspaceDoc, 'id'>) };
+    }
+  } else {
+    const q = query(
+      collection(db, 'workspaces'),
+      where('clientEmail', '==', (user.email || '').toLowerCase()),
+      limit(5)
+    );
+    const snaps = await withTimeout(getDocs(q), 8000, null);
+    if (snaps) {
       const list = snaps.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<ClientWorkspaceDoc, 'id'>) }));
       targetWs = list.find((w) => w.status === 'active') || list[0] || null;
     }
-  } catch {
-    targetWs = null;
   }
 
   // Case 1: Suspended / Archived client workspace
@@ -694,17 +729,13 @@ async function resolveWorkspaceAndRender(user: User) {
     }
 
     // Check if they already submitted a registration request
-    try {
-      const reqSnap = await getDoc(doc(db, 'registrationRequests', user.uid));
-      if (reqSnap.exists()) {
-        const reqDoc = reqSnap.data() as RegistrationRequestDoc;
-        renderPendingRequestScreen(reqDoc, () => {
-          void resolveWorkspaceAndRender(user);
-        });
-        return;
-      }
-    } catch {
-      // Ignore read error and show registration form
+    const reqSnap = await withTimeout(getDoc(doc(db, 'registrationRequests', user.uid)), 8000, null);
+    if (reqSnap && reqSnap.exists()) {
+      const reqDoc = reqSnap.data() as RegistrationRequestDoc;
+      renderPendingRequestScreen(reqDoc, () => {
+        void resolveWorkspaceAndRender(user);
+      });
+      return;
     }
 
     renderCompleteSignupForAuthenticatedUser(user, (created) => {
@@ -740,22 +771,20 @@ async function resolveWorkspaceAndRender(user: User) {
     : './lavagna.html';
 
   if (targetWs) {
-    try {
-      const todayIso = toLocalDateIso(new Date());
-      const itemsQ = query(
-        collection(db, 'workspaces', targetWs.id, 'boardItems'),
-        where('dateIso', '==', todayIso),
-        limit(40)
-      );
-      const snap = await getDocs(itemsQ);
-      const items: BoardItemDoc[] = snap.docs.map((d) => ({
-        id: d.id,
-        ...(d.data() as Omit<BoardItemDoc, 'id'>),
-      }));
-      renderTodayPulse(targetWs, items, boardUrl, user.email || '', isAdmin);
-    } catch {
-      renderTodayPulse(targetWs, [], boardUrl, user.email || '', isAdmin);
-    }
+    const todayIso = toLocalDateIso(new Date());
+    const itemsQ = query(
+      collection(db, 'workspaces', targetWs.id, 'boardItems'),
+      where('dateIso', '==', todayIso),
+      limit(40)
+    );
+    const snap = await withTimeout(getDocs(itemsQ), 8000, null);
+    const items: BoardItemDoc[] = snap
+      ? snap.docs.map((d) => ({
+          id: d.id,
+          ...(d.data() as Omit<BoardItemDoc, 'id'>),
+        }))
+      : [];
+    renderTodayPulse(targetWs, items, boardUrl, user.email || '', isAdmin);
   } else {
     renderTodayPulse(null, [], boardUrl, user.email || '', isAdmin);
   }

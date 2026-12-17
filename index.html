@@ -1639,5 +1639,20 @@
     window.addEventListener('DOMContentLoaded', () => initData(false));
   </script>
   <script src="./hub-tenant.bundle.js" defer></script>
+  <script>
+    window.setTimeout(function () {
+      if (!window.__HUB_TENANT_BOOTED__) {
+        var body = document.getElementById('entryGateBody');
+        if (body) {
+          body.innerHTML =
+            '<div class="entry-status-title">Connessione lenta o bloccata</div>' +
+            '<p class="entry-lead">Impossibile inizializzare il modulo di accesso. Verifica la connessione o ricarica la pagina.</p>' +
+            '<div class="entry-status-actions">' +
+            '<button type="button" class="btn btn-primary" onclick="window.location.reload()"><span>Ricarica pagina</span></button>' +
+            '</div>';
+        }
+      }
+    }, 5000);
+  </script>
 </body>
 </html>
