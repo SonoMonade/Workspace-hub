@@ -17,84 +17,248 @@
   <link rel="stylesheet" href="./style.css">
   <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
   <style>
-    .auth-gate-overlay {
-      position: fixed;
-      inset: 0;
-      background-color: rgba(249, 249, 248, 0.94);
-      backdrop-filter: blur(8px);
-      -webkit-backdrop-filter: blur(8px);
-      z-index: 999;
-      display: none;
+    .entry-gate {
+      min-height: 100vh;
+      width: 100%;
+      background-color: var(--bg-canvas);
+      display: flex;
       align-items: center;
       justify-content: center;
-      padding: 20px;
-      overflow-y: auto;
+      padding: 28px 20px;
     }
-    .auth-gate-overlay.active {
-      display: flex;
-    }
-    .auth-card {
+    .entry-card {
       width: 100%;
-      max-width: 420px;
+      max-width: 460px;
       background-color: var(--bg-surface);
       border: 1px solid var(--color-border);
       border-radius: var(--radius-card);
-      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.06);
-      padding: 28px;
+      padding: 32px 28px;
     }
-    .auth-header {
+    .entry-brand {
       display: flex;
       align-items: center;
       gap: 12px;
-      margin-bottom: 18px;
-      padding-bottom: 16px;
+      padding-bottom: 20px;
+      margin-bottom: 22px;
       border-bottom: 1px solid var(--color-border);
     }
-    .auth-logo {
+    .entry-brand-mark {
       width: 36px;
       height: 36px;
-      background-color: var(--color-primary);
       border-radius: 8px;
+      background-color: var(--color-primary);
+      color: #FFFFFF;
+      font-weight: 700;
+      font-size: 0.95rem;
       display: flex;
       align-items: center;
       justify-content: center;
-      font-weight: 700;
-      color: #FFFFFF;
-      font-size: 0.95rem;
       flex-shrink: 0;
     }
-    .welcome-actions {
+    .entry-brand h1 {
+      font-size: 1.25rem;
+      line-height: 1.2;
+      margin: 0;
+    }
+    .entry-brand p {
+      font-size: 0.84rem;
+      color: var(--color-muted);
+      margin-top: 2px;
+    }
+    .entry-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px;
+      padding: 4px;
+      background-color: var(--bg-canvas);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-control);
+      margin-bottom: 20px;
+    }
+    .entry-tab {
+      min-height: 38px;
+      border: none;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--color-muted);
+      font-family: inherit;
+      font-size: 0.875rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color 150ms var(--ease-out), color 150ms var(--ease-out);
+    }
+    .entry-tab.is-active {
+      background-color: var(--bg-surface);
+      color: var(--color-ink);
+      box-shadow: 0 1px 2px rgba(20, 20, 20, 0.06);
+    }
+    .entry-lead {
+      font-size: 0.875rem;
+      color: var(--color-muted);
+      line-height: 1.55;
+      margin-bottom: 18px;
+    }
+    .entry-google-btn,
+    .entry-google-primary-btn {
+      width: 100%;
+      min-height: 44px;
+      padding: 0 16px;
+      border-radius: var(--radius-control);
+      font-family: inherit;
+      font-size: 0.9rem;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      cursor: pointer;
+      transition: background-color 150ms var(--ease-out), border-color 150ms var(--ease-out);
+    }
+    .entry-google-btn {
+      background-color: #FFFFFF;
+      border: 1px solid var(--color-border-hover);
+      color: var(--color-ink);
+    }
+    .entry-google-btn:hover {
+      background-color: var(--bg-canvas);
+      border-color: var(--color-ink);
+    }
+    .entry-google-primary-btn {
+      background-color: var(--color-primary);
+      border: 1px solid var(--color-primary);
+      color: #FFFFFF;
+      margin-top: 4px;
+    }
+    .entry-google-primary-btn span { color: #FFFFFF; }
+    .entry-google-primary-btn:hover {
+      background-color: var(--color-primary-hover);
+      border-color: var(--color-primary-hover);
+    }
+    .entry-google-primary-btn svg {
+      background: #FFFFFF;
+      border-radius: 50%;
+      padding: 2px;
+    }
+    .entry-full-btn {
+      width: 100%;
+      min-height: 44px;
+      margin-top: 4px;
+    }
+    .entry-form {
+      display: flex;
+      flex-direction: column;
+    }
+    .entry-preset-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+    }
+    @media (max-width: 480px) {
+      .entry-preset-grid { grid-template-columns: 1fr; }
+    }
+    .entry-preset-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 2px;
+      padding: 9px 10px;
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-control);
+      background: var(--bg-canvas);
+      text-align: left;
+      cursor: pointer;
+      font-family: inherit;
+      transition: border-color 140ms var(--ease-out), background-color 140ms var(--ease-out);
+    }
+    .entry-preset-btn:hover { border-color: var(--color-muted); }
+    .entry-preset-btn strong { font-size: 0.8rem; color: var(--color-ink); }
+    .entry-preset-btn span { font-size: 0.72rem; color: var(--color-muted); }
+    .entry-preset-btn.is-active {
+      border-color: var(--color-secondary);
+      background: var(--color-secondary-soft);
+    }
+    .entry-preset-btn.is-active strong { color: var(--color-secondary); }
+    .entry-account-pill {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      padding: 10px 12px;
+      margin-bottom: 14px;
+      background-color: var(--bg-canvas);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-control);
+    }
+    .entry-account-pill span {
+      font-size: 0.75rem;
+      color: var(--color-muted);
+    }
+    .entry-account-pill strong {
+      font-size: 0.86rem;
+      color: var(--color-ink);
+    }
+    .entry-switch-foot {
+      margin-top: 18px;
+      padding-top: 16px;
+      border-top: 1px solid var(--color-border);
+      text-align: center;
+      font-size: 0.84rem;
+      color: var(--color-muted);
+    }
+    .entry-text-link {
+      background: none;
+      border: none;
+      padding: 0;
+      font-family: inherit;
+      font-size: 0.84rem;
+      font-weight: 600;
+      color: var(--color-secondary);
+      cursor: pointer;
+    }
+    .entry-text-link:hover {
+      color: var(--color-primary);
+      text-decoration: underline;
+    }
+    .entry-error {
+      padding: 10px 12px;
+      margin-bottom: 14px;
+      border-radius: var(--radius-control);
+      background-color: var(--color-primary-soft);
+      border: 1px solid rgba(176, 74, 51, 0.25);
+      color: var(--color-primary);
+      font-size: 0.83rem;
+      font-weight: 500;
+    }
+    .entry-status-title {
+      font-size: 1.1rem;
+      margin-bottom: 8px;
+    }
+    .entry-summary-list {
+      margin: 0 0 18px 0;
+      padding: 12px 14px;
+      background-color: var(--bg-canvas);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-control);
       display: flex;
       flex-direction: column;
       gap: 8px;
-      margin-top: 12px;
     }
-    .welcome-divider {
-      text-align: center;
-      font-size: 0.72rem;
-      font-weight: 600;
-      letter-spacing: 0.06em;
-      text-transform: uppercase;
-      color: var(--color-muted);
-      margin: 14px 0 8px 0;
+    .entry-summary-list > div {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 0.83rem;
     }
-    .otp-badge-demo {
-      background-color: var(--color-secondary-soft);
-      border: 1px solid rgba(29, 92, 107, 0.25);
-      color: var(--color-secondary);
-      border-radius: var(--radius-control);
-      padding: 10px 14px;
-      font-weight: 600;
+    .entry-summary-list dt { color: var(--color-muted); }
+    .entry-summary-list dd { color: var(--color-ink); font-weight: 600; text-align: right; }
+    .entry-status-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .entry-loading {
       font-size: 0.875rem;
-      margin-bottom: 14px;
-      display: none;
-    }
-    .auth-error {
-      color: var(--color-primary);
-      font-weight: 600;
-      font-size: 0.85rem;
-      margin-bottom: 12px;
-      display: none;
+      color: var(--color-muted);
+      padding: 12px 0;
     }
     .sync-status-bar {
       display: flex;
@@ -216,130 +380,24 @@
 </head>
 <body>
 
-  <!-- PORTA D'INGRESSO SNELITA A 3 VIE -->
-  <div class="auth-gate-overlay" id="authGateOverlay" role="dialog" aria-modal="true" aria-labelledby="authTitle">
-    <div class="auth-card">
-      <div class="auth-header">
-        <div class="auth-logo">W</div>
+  <!-- SCHERMATA DI INGRESSO: LOG IN O ISCRIZIONE -->
+  <section class="entry-gate" id="firebaseEntryGate" aria-label="Accesso o iscrizione a Workspace Hub">
+    <div class="entry-card">
+      <div class="entry-brand">
+        <div class="entry-brand-mark">W</div>
         <div>
-          <h1 id="authTitle">Workspace Hub</h1>
-          <p id="authSubtitle" style="font-size: 9pt;">Il tuo gestionale personale e lavorativo</p>
+          <h1>Workspace Hub</h1>
+          <p>Il tuo spazio operativo personalizzato</p>
         </div>
       </div>
-
-      <p class="auth-error" id="authErrorMsg"></p>
-
-      <!-- VISTA 1: BENVENUTO E ISCRIZIONE ISTANTANEA -->
-      <div id="welcomeChoiceBox">
-        <p style="margin-bottom: 6px; font-weight: 600; color: var(--color-ink); font-size: 0.95rem;">Crea il tuo Workspace Personale</p>
-        <p style="margin-bottom: 14px; font-size: 0.85rem; color: var(--color-muted);">Inserisci il tuo nome per personalizzare il tuo hub locale:</p>
-        <form id="quickSignupForm" style="display: flex; flex-direction: column; gap: 10px; margin-bottom: 14px;">
-          <div class="form-group" style="margin-bottom: 0;">
-            <label for="quickSignName">Il tuo Nome</label>
-            <input type="text" id="quickSignName" class="form-control" required placeholder="Es. Marco Rossi">
-          </div>
-          <div class="form-group" style="margin-bottom: 0;">
-            <label for="quickSignEmail">La tua Email</label>
-            <input type="email" id="quickSignEmail" class="form-control" required placeholder="marco@esempio.it">
-          </div>
-          <button type="submit" class="btn btn-primary" style="width: 100%; min-height: 42px; margin-top: 4px;">
-            <span>Crea il mio Workspace →</span>
-          </button>
-        </form>
-
-        <div class="welcome-divider">Oppure ripristina o accedi</div>
-        <div class="welcome-actions">
-          <button type="button" class="btn" id="welcomeImportFileBtn" style="width: 100%;">
-            Carica Backup (.json)
-          </button>
-          <button type="button" class="btn btn-cloud" id="welcomeOpenCloudBtn" style="width: 100%;">
-            Ripristina da Cloud GitHub
-          </button>
-          <button type="button" class="btn btn-ghost" id="enterGuestImmediateBtn" style="width: 100%;">
-            Entra come Ospite
-          </button>
-        </div>
+      <div id="entryGateBody">
+        <p class="entry-loading">Verifica sessione in corso...</p>
       </div>
-
-      <!-- VISTA 2: RIPRISTINO RAPIDO DA CLOUD ALL'INGRESSO -->
-      <form id="welcomeCloudForm" style="display: none;">
-        <p style="margin-bottom: 12px; font-size: 9pt;">Inserisci le chiavi GitHub per scaricare subito il tuo gestionale su questo dispositivo:</p>
-        <div class="form-group">
-          <label for="wGhOwner">Utente GitHub</label>
-          <input type="text" id="wGhOwner" class="form-control" value="sonomonade" required>
-        </div>
-        <div class="form-group">
-          <label for="wGhRepo">Nome Repository</label>
-          <input type="text" id="wGhRepo" class="form-control" value="Workspace-hub" required>
-        </div>
-        <div class="form-group">
-          <label for="wGhFile">File Profilo</label>
-          <input type="text" id="wGhFile" class="form-control" value="backup-workspace.json" required>
-        </div>
-        <div class="form-group">
-          <label for="wGhToken">Chiave GitHub (Token)</label>
-          <input type="password" id="wGhToken" class="form-control" required placeholder="github_pat_...">
-        </div>
-        <div style="display: flex; gap: 8px; margin-top: 12px;">
-          <button type="button" class="btn" id="backFromCloudBtn">← Indietro</button>
-          <button type="submit" class="btn btn-primary" style="flex: 1;"><span>Scarica ed Entra →</span></button>
-        </div>
-      </form>
-
-      <!-- VISTA 3: ACCESSO CON PASSWORD (FACOLTATIVA) -->
-      <form id="loginForm" style="display: none;">
-        <div class="form-group">
-          <label for="loginEmail">Email Profilo</label>
-          <input type="email" id="loginEmail" class="form-control" required placeholder="nome@esempio.it">
-        </div>
-        <div class="form-group">
-          <label for="loginPassword">Password</label>
-          <input type="password" id="loginPassword" class="form-control" required placeholder="••••••••">
-        </div>
-        <div style="display: flex; flex-direction: column; gap: 8px; margin-top: 12px;">
-          <button type="submit" class="btn btn-primary" style="width: 100%;"><span>Sblocca con Password →</span></button>
-          <button type="button" class="btn" id="showRegisterViewBtn" style="width: 100%;">Crea Nuovo Account Protetto</button>
-          <button type="button" class="btn" id="backFromLoginBtn" style="width: 100%;">← Torna all'ingresso rapido</button>
-        </div>
-      </form>
-
-      <!-- VISTA 4: CREAZIONE ACCOUNT PROTETTO CON OTP -->
-      <form id="registerStep1Form" style="display: none;">
-        <div class="form-group">
-          <label for="regName">Il tuo Nome</label>
-          <input type="text" id="regName" class="form-control" required placeholder="Es. SonoMonade">
-        </div>
-        <div class="form-group">
-          <label for="regEmail">La tua Email</label>
-          <input type="email" id="regEmail" class="form-control" required placeholder="nome@esempio.it">
-        </div>
-        <div class="form-group">
-          <label for="regPassword">Scegli Password (min. 6 caratteri)</label>
-          <input type="password" id="regPassword" class="form-control" minlength="6" required placeholder="Crea password">
-        </div>
-        <div style="display: flex; gap: 8px; margin-top: 12px;">
-          <button type="button" class="btn" id="backToWelcomeFromRegBtn">← Indietro</button>
-          <button type="submit" class="btn btn-primary" style="flex: 1;"><span>Invia Codice →</span></button>
-        </div>
-      </form>
-
-      <form id="registerStep2Form" style="display: none;">
-        <div class="otp-badge-demo" id="otpDemoBanner"></div>
-        <p style="margin-bottom: 12px; font-size: 9pt;">Inserisci il codice a 6 cifre inviato a <strong id="confirmTargetEmail"></strong>:</p>
-        <div class="form-group">
-          <label for="regOtpInput">Codice di Conferma (6 cifre)</label>
-          <input type="text" id="regOtpInput" class="form-control" maxlength="6" pattern="[0-9]{6}" required placeholder="123456" style="letter-spacing: 4px; font-weight: 700; text-align: center;">
-        </div>
-        <div style="display: flex; gap: 8px; margin-top: 12px;">
-          <button type="button" class="btn" id="backToStep1Btn">← Indietro</button>
-          <button type="submit" class="btn btn-primary" style="flex: 1;"><span>Conferma ed Entra</span></button>
-        </div>
-      </form>
     </div>
-  </div>
+  </section>
 
-  <!-- Main Workspace Wrapper -->
-  <div class="workspace-wrapper">
+  <!-- Main Workspace Wrapper (visibile solo dopo autenticazione) -->
+  <div class="workspace-wrapper" id="appWorkspaceShell" style="display: none;">
     <header class="top-bar">
       <div class="top-bar-inner">
         <a href="./index.html" class="brand-wordmark">
@@ -793,273 +851,51 @@
       setTimeout(() => { toast.style.display = 'none'; }, 3400);
     }
 
-    // --- GESTIONE INGRESSO SNELITA ---
+    // --- GESTIONE PROFILO LOCALE ---
     const AUTH_KEY = 'ws_user_account_v1';
     const SESSION_UNLOCK_KEY = 'ws_session_unlocked';
     const EMAILJS_CFG_KEY = 'ws_emailjs_cfg';
-    let pendingRegistration = null;
-
-    async function hashPassword(str) {
-      try {
-        const msgUint8 = new TextEncoder().encode(str);
-        const hashBuffer = await crypto.subtle.digest('SHA-256', msgUint8);
-        return Array.from(new Uint8Array(hashBuffer)).map(b => b.toString(16).padStart(2, '0')).join('');
-      } catch (e) {
-        return btoa(str);
-      }
-    }
-
-    function showAuthError(msg) {
-      const errEl = document.getElementById('authErrorMsg');
-      if (!msg) { errEl.style.display = 'none'; return; }
-      errEl.textContent = msg;
-      errEl.style.display = 'block';
-    }
-
-    function switchAuthView(viewName) {
-      showAuthError('');
-      document.getElementById('welcomeChoiceBox').style.display = viewName === 'welcome' ? 'block' : 'none';
-      document.getElementById('welcomeCloudForm').style.display = viewName === 'cloud' ? 'block' : 'none';
-      document.getElementById('loginForm').style.display = viewName === 'login' ? 'block' : 'none';
-      document.getElementById('registerStep1Form').style.display = viewName === 'reg1' ? 'block' : 'none';
-      document.getElementById('registerStep2Form').style.display = viewName === 'reg2' ? 'block' : 'none';
-    }
 
     function unlockDashboard(profileName) {
       sessionStorage.setItem(SESSION_UNLOCK_KEY, 'true');
-      document.getElementById('authGateOverlay').classList.remove('active');
-      if (profileName) {
+      if (profileName && !activeTenantWorkspace) {
         document.getElementById('workspaceGreetingTitle').textContent = `Workspace di ${profileName}`;
       }
     }
 
-    function initAuthGate(forceOpen = false) {
-      const gate = document.getElementById('authGateOverlay');
+    function initAuthGate() {
       const hasHashCloud = window.location.hash.includes('cloud=');
-
       if (hasHashCloud) {
         applyCloudLinkFromHash();
-        unlockDashboard('');
-        return;
       }
-
-      let savedAcc = null;
-      try {
-        savedAcc = JSON.parse(localStorage.getItem(AUTH_KEY) || 'null');
-      } catch (e) {}
-
-      if (forceOpen) {
-        gate.classList.add('active');
-        if (savedAcc && savedAcc.passHash && savedAcc.email) {
-          document.getElementById('loginEmail').value = savedAcc.email;
-          switchAuthView('login');
-        } else {
-          switchAuthView('welcome');
-        }
-        return;
-      }
-
-      if (sessionStorage.getItem(SESSION_UNLOCK_KEY) === 'true' || !(savedAcc && savedAcc.passHash)) {
-        gate.classList.remove('active');
-        sessionStorage.setItem(SESSION_UNLOCK_KEY, 'true');
-        if (savedAcc && savedAcc.name) {
-          document.getElementById('workspaceGreetingTitle').textContent = `Workspace di ${savedAcc.name}`;
-        }
-        return;
-      }
-
-      gate.classList.add('active');
-      document.getElementById('loginEmail').value = savedAcc.email || '';
-      switchAuthView('login');
     }
 
-    // Iscrizione Istantanea Nuovo Utente
-    document.getElementById('quickSignupForm').addEventListener('submit', (e) => {
-      e.preventDefault();
-      const name = document.getElementById('quickSignName').value.trim();
-      const email = document.getElementById('quickSignEmail').value.trim().toLowerCase();
-      const accountObj = {
-        name,
-        email,
-        createdAt: new Date().toISOString()
-      };
-      localStorage.setItem(AUTH_KEY, JSON.stringify(accountObj));
-      unlockDashboard(name);
-      showToast(`Il tuo Workspace è pronto, ${name}!`);
-    });
+    const lockWorkspaceBtn = document.getElementById('lockWorkspaceBtn');
+    if (lockWorkspaceBtn) {
+      lockWorkspaceBtn.style.display = 'none';
+    }
 
-    // Pulsante Principale: Entra Subito!
-    document.getElementById('enterGuestImmediateBtn').addEventListener('click', () => {
-      let profileName = '';
-      try {
-        const savedAcc = JSON.parse(localStorage.getItem(AUTH_KEY) || 'null');
-        if (savedAcc && savedAcc.name) profileName = savedAcc.name;
-      } catch (e) {}
-      unlockDashboard(profileName);
-      showToast('Benvenuto nel Workspace Hub!');
-    });
-
-    document.getElementById('welcomeOpenCloudBtn').addEventListener('click', () => {
-      try {
-        const cfg = JSON.parse(localStorage.getItem(CLOUD_CFG_KEY) || '{}');
-        if (cfg.owner) document.getElementById('wGhOwner').value = cfg.owner;
-        if (cfg.repo) document.getElementById('wGhRepo').value = cfg.repo;
-        if (cfg.file) document.getElementById('wGhFile').value = cfg.file;
-        if (cfg.token) document.getElementById('wGhToken').value = cfg.token;
-      } catch (e) {}
-      switchAuthView('cloud');
-    });
-
-    const backFromCloudBtn = document.getElementById('backFromCloudBtn');
-    if (backFromCloudBtn) backFromCloudBtn.addEventListener('click', () => switchAuthView('welcome'));
-
-    const welcomeImportFileBtn = document.getElementById('welcomeImportFileBtn');
-    if (welcomeImportFileBtn) welcomeImportFileBtn.addEventListener('click', () => {
-      document.getElementById('importJsonInput').click();
-    });
-
-    const welcomeShowLoginBtn = document.getElementById('welcomeShowLoginBtn');
-    if (welcomeShowLoginBtn) {
-      welcomeShowLoginBtn.addEventListener('click', () => {
-        try {
-          const savedAcc = JSON.parse(localStorage.getItem(AUTH_KEY) || 'null');
-          if (savedAcc && savedAcc.email) {
-            document.getElementById('loginEmail').value = savedAcc.email;
-            switchAuthView('login');
-          } else {
-            switchAuthView('reg1');
-          }
-        } catch (e) {
-          switchAuthView('reg1');
-        }
+    const resetAccountBtn = document.getElementById('resetAccountBtn');
+    if (resetAccountBtn) {
+      resetAccountBtn.addEventListener('click', () => {
+        localStorage.removeItem(AUTH_KEY);
+        showToast('Dati profilo locale rimossi');
       });
     }
 
-    const backFromLoginBtn = document.getElementById('backFromLoginBtn');
-    if (backFromLoginBtn) backFromLoginBtn.addEventListener('click', () => switchAuthView('welcome'));
-
-    const backToWelcomeFromRegBtn = document.getElementById('backToWelcomeFromRegBtn');
-    if (backToWelcomeFromRegBtn) backToWelcomeFromRegBtn.addEventListener('click', () => switchAuthView('welcome'));
-
-    const showRegisterViewBtn = document.getElementById('showRegisterViewBtn');
-    if (showRegisterViewBtn) showRegisterViewBtn.addEventListener('click', () => switchAuthView('reg1'));
-
-    const backToStep1Btn = document.getElementById('backToStep1Btn');
-    if (backToStep1Btn) backToStep1Btn.addEventListener('click', () => switchAuthView('reg1'));
-
-    document.getElementById('welcomeCloudForm').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const updated = {
-        owner: document.getElementById('wGhOwner').value.trim(),
-        repo: document.getElementById('wGhRepo').value.trim(),
-        file: getSanitizedCloudFileName(document.getElementById('wGhFile').value),
-        token: document.getElementById('wGhToken').value.trim(),
-        autoPull: true
-      };
-      localStorage.setItem(CLOUD_CFG_KEY, JSON.stringify(updated));
-      loadCloudConfig();
-      const ok = await pullAllDataFromGithub(false);
-      if (ok) unlockDashboard('');
-      else showAuthError('Impossibile scaricare il file: controlla Utente, Repository, Nome File o Chiave.');
-    });
-
-    document.getElementById('registerStep1Form').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      showAuthError('');
-      const name = document.getElementById('regName').value.trim();
-      const email = document.getElementById('regEmail').value.trim().toLowerCase();
-      const pass = document.getElementById('regPassword').value;
-      const otp = String(Math.floor(100000 + Math.random() * 900000));
-      const passHash = await hashPassword(pass);
-
-      pendingRegistration = { name, email, passHash, otp };
-      document.getElementById('confirmTargetEmail').textContent = email;
-      switchAuthView('reg2');
-
-      const ejsCfg = JSON.parse(localStorage.getItem(EMAILJS_CFG_KEY) || '{}');
-      const demoBanner = document.getElementById('otpDemoBanner');
-
-      if (ejsCfg.serviceId && ejsCfg.templateId && ejsCfg.publicKey && window.emailjs) {
-        demoBanner.style.display = 'none';
-        try {
-          emailjs.init({ publicKey: ejsCfg.publicKey });
-          await emailjs.send(ejsCfg.serviceId, ejsCfg.templateId, {
-            to_name: name,
-            to_email: email,
-            otp_code: otp,
-            app_name: 'Workspace Hub'
-          });
-          showToast('Codice inviato via email!');
-        } catch (err) {
-          demoBanner.style.display = 'block';
-          demoBanner.textContent = `Codice di conferma: ${otp}`;
-        }
-      } else {
-        demoBanner.style.display = 'block';
-        demoBanner.textContent = `Codice di conferma: ${otp}`;
-      }
-    });
-
-    document.getElementById('registerStep2Form').addEventListener('submit', (e) => {
-      e.preventDefault();
-      if (!pendingRegistration) return;
-      const enteredOtp = document.getElementById('regOtpInput').value.trim();
-      if (enteredOtp !== pendingRegistration.otp) {
-        showAuthError('Codice errato. Controlla e riprova.');
-        return;
-      }
-      const accountObj = {
-        name: pendingRegistration.name,
-        email: pendingRegistration.email,
-        passHash: pendingRegistration.passHash,
-        verifiedAt: new Date().toISOString()
-      };
-      localStorage.setItem(AUTH_KEY, JSON.stringify(accountObj));
-      pendingRegistration = null;
-      unlockDashboard(accountObj.name);
-      showToast(`Profilo protetto attivato: ${accountObj.name}`);
-    });
-
-    document.getElementById('loginForm').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      showAuthError('');
-      const savedAcc = JSON.parse(localStorage.getItem(AUTH_KEY) || 'null');
-      if (!savedAcc) {
-        showAuthError('Nessun account salvato su questo dispositivo.');
-        return;
-      }
-      const email = document.getElementById('loginEmail').value.trim().toLowerCase();
-      const passHash = await hashPassword(document.getElementById('loginPassword').value);
-      if (email === savedAcc.email && passHash === savedAcc.passHash) {
-        document.getElementById('loginPassword').value = '';
-        unlockDashboard(savedAcc.name);
-        showToast(`Bentornata, ${savedAcc.name}!`);
-      } else {
-        showAuthError('Email o password non corretti.');
-      }
-    });
-
-    document.getElementById('lockWorkspaceBtn').addEventListener('click', () => {
-      sessionStorage.removeItem(SESSION_UNLOCK_KEY);
-      document.getElementById('cloudDrawerOverlay').classList.remove('open');
-      initAuthGate(true);
-    });
-
-    document.getElementById('resetAccountBtn').addEventListener('click', () => {
-      localStorage.removeItem(AUTH_KEY);
-      showToast('Password locale rimossa');
-    });
-
-    document.getElementById('emailjsConfigForm').addEventListener('submit', (e) => {
-      e.preventDefault();
-      const cfg = {
-        serviceId: document.getElementById('ejsServiceId').value.trim(),
-        templateId: document.getElementById('ejsTemplateId').value.trim(),
-        publicKey: document.getElementById('ejsPublicKey').value.trim()
-      };
-      localStorage.setItem(EMAILJS_CFG_KEY, JSON.stringify(cfg));
-      showToast('Chiavi EmailJS salvate');
-    });
+    const emailjsConfigForm = document.getElementById('emailjsConfigForm');
+    if (emailjsConfigForm) {
+      emailjsConfigForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const cfg = {
+          serviceId: document.getElementById('ejsServiceId').value.trim(),
+          templateId: document.getElementById('ejsTemplateId').value.trim(),
+          publicKey: document.getElementById('ejsPublicKey').value.trim()
+        };
+        localStorage.setItem(EMAILJS_CFG_KEY, JSON.stringify(cfg));
+        showToast('Chiavi EmailJS salvate');
+      });
+    }
 
     function updateSyncStatusBanner() {
       const dot = document.getElementById('syncStatusDot');

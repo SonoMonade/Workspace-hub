@@ -31,6 +31,7 @@ import {
   signInWithGoogle,
   signOutAccount,
   type ClientWorkspaceDoc,
+  type RegistrationRequestDoc,
   type WorkspaceStatus,
 } from './firebase-client';
 
@@ -151,6 +152,8 @@ function AdminConsoleApp() {
   const [hasGoogleToken, setHasGoogleToken] = useState(Boolean(getWorkspaceAccessToken()));
 
   const [workspaces, setWorkspaces] = useState<ClientWorkspaceDoc[]>([]);
+  const [registrationRequests, setRegistrationRequests] = useState<RegistrationRequestDoc[]>([]);
+  const [approvingReqUid, setApprovingReqUid] = useState<string | null>(null);
   const [loadingList, setLoadingList] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | WorkspaceStatus>('all');
@@ -268,6 +271,34 @@ function AdminConsoleApp() {
     return () => unsub();
   }, [authReady, isAdmin, notify, user]);
 
+  // Real-time listener on /registrationRequests (admin only, bounded with limit)
+  useEffect(() => {
+    if (!authReady || !user || !isAdmin) {
+      setRegistrationRequests([]);
+      return;
+    }
+    const path = 'registrationRequests';
+    const q = query(collection(db, path), orderBy('createdAt', 'desc'), limit(40));
+    const unsub = onSnapshot(
+      q,
+      (snap) => {
+        const rows: RegistrationRequestDoc[] = snap.docs.map((d) => ({
+          ...(d.data() as RegistrationRequestDoc),
+          uid: d.id,
+        }));
+        setRegistrationRequests(rows);
+      },
+      (err) => {
+        try {
+          handleFirestoreError(err, OperationType.LIST, path);
+        } catch {
+          // Non-blocking
+        }
+      }
+    );
+    return () => unsub();
+  }, [authReady, isAdmin, user]);
+
   const handleSignIn = async () => {
     setFeedback(null);
     try {
@@ -305,6 +336,7 @@ function AdminConsoleApp() {
 
   const openCreateDrawer = () => {
     setEditingWsId(null);
+    setApprovingReqUid(null);
     setTitleManuallyEdited(false);
     setActivePresetId('business');
     setShowAdvancedDrawer(false);
@@ -312,8 +344,47 @@ function AdminConsoleApp() {
     setDrawerOpen(true);
   };
 
+  const openApproveRegistrationDrawer = (req: RegistrationRequestDoc) => {
+    const preset = WORKSPACE_PRESETS.find((p) => p.id === req.requestedPreset) || WORKSPACE_PRESETS[1];
+    const displayName = req.organization || req.fullName;
+    setEditingWsId(null);
+    setApprovingReqUid(req.uid);
+    setTitleManuallyEdited(false);
+    setActivePresetId(preset.id);
+    setShowAdvancedDrawer(false);
+    setFormState({
+      ...DEFAULT_FORM,
+      clientName: displayName,
+      clientEmail: req.email,
+      workspaceTitle: `${displayName} — Workspace`,
+      welcomeMessage: preset.welcomeMessage,
+      enabledModules: [...preset.enabledModules],
+      googleIntegrations: [...preset.googleIntegrations],
+      adminNotes: req.notes ? `Richiesta iscrizione: ${req.notes}` : `Iscritto come ${req.fullName}`,
+    });
+    setDrawerOpen(true);
+  };
+
+  const handleRejectRegistration = async (req: RegistrationRequestDoc) => {
+    const path = `registrationRequests/${req.uid}`;
+    try {
+      await updateDoc(doc(db, 'registrationRequests', req.uid), {
+        status: 'rejected',
+        updatedAt: serverTimestamp(),
+      });
+      notify(`Richiesta di ${req.fullName} archiviata.`);
+    } catch (err) {
+      try {
+        handleFirestoreError(err, OperationType.UPDATE, path);
+      } catch (wrapped) {
+        notify(wrapped instanceof Error ? wrapped.message : 'Errore aggiornamento richiesta', 'err');
+      }
+    }
+  };
+
   const openEditDrawer = (ws: ClientWorkspaceDoc) => {
     setOpenMenuWsId(null);
+    setApprovingReqUid(null);
     setEditingWsId(ws.id);
     setTitleManuallyEdited(true);
     setActivePresetId('custom');
@@ -449,6 +520,17 @@ function AdminConsoleApp() {
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
         });
+        if (approvingReqUid) {
+          try {
+            await updateDoc(doc(db, 'registrationRequests', approvingReqUid), {
+              status: 'approved',
+              updatedAt: serverTimestamp(),
+            });
+          } catch {
+            // Non-blocking if request was already updated
+          }
+          setApprovingReqUid(null);
+        }
         setJustCreatedWs({
           id: wsId,
           ...cleanPayload,
@@ -689,6 +771,11 @@ function AdminConsoleApp() {
     [user, workspaces]
   );
 
+  const pendingRegistrations = useMemo(
+    () => registrationRequests.filter((r) => r.status === 'pending'),
+    [registrationRequests]
+  );
+
   if (!authReady || checkingRole) {
     return <div className="adm-gate-card"><p className="adm-muted">Verifica credenziali amministratore...</p></div>;
   }
@@ -858,6 +945,54 @@ function AdminConsoleApp() {
             <span>{creatingOwn ? 'Creazione...' : 'Attiva mio Workspace'}</span>
           </button>
         </div>
+      )}
+
+      {/* Pending Sign-Up Requests from Homepage */}
+      {pendingRegistrations.length > 0 && (
+        <section className="adm-requests-box" aria-label="Nuove richieste di iscrizione">
+          <div className="adm-requests-head">
+            <h2>Nuove richieste di iscrizione ({pendingRegistrations.length})</h2>
+            <span className="adm-muted">Utenti registrati dalla schermata iniziale in attesa di attivazione</span>
+          </div>
+          <div className="adm-requests-list">
+            {pendingRegistrations.map((req) => (
+              <div key={req.uid} className="adm-request-row">
+                <div className="adm-request-info">
+                  <strong>{req.fullName}{req.organization ? ` · ${req.organization}` : ''}</strong>
+                  <div className="adm-meta-line">
+                    <span>{req.email}</span>
+                    <span aria-hidden="true">·</span>
+                    <span>
+                      Pacchetto:{' '}
+                      {req.requestedPreset === 'essential'
+                        ? 'Essenziale'
+                        : req.requestedPreset === 'full'
+                          ? 'Suite Completa'
+                          : 'Business & Finanza'}
+                    </span>
+                  </div>
+                  {req.notes && <p className="adm-note-preview">{req.notes}</p>}
+                </div>
+                <div className="adm-row-actions">
+                  <button
+                    type="button"
+                    className="btn btn-mini btn-primary"
+                    onClick={() => openApproveRegistrationDrawer(req)}
+                  >
+                    <span>Approva e Crea</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-mini btn-ghost"
+                    onClick={() => handleRejectRegistration(req)}
+                  >
+                    Archivia
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
       )}
 
       {/* Compact Search Bar */}

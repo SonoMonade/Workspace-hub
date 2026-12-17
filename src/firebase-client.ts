@@ -218,6 +218,21 @@ export interface BoardItemDoc {
   updatedAt?: Timestamp;
 }
 
+export type RegistrationPreset = 'essential' | 'business' | 'full';
+export type RegistrationStatus = 'pending' | 'approved' | 'rejected';
+
+export interface RegistrationRequestDoc {
+  uid: string;
+  fullName: string;
+  email: string;
+  organization: string;
+  requestedPreset: RegistrationPreset;
+  notes: string;
+  status: RegistrationStatus;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
 export function generateSafeId(prefix: string): string {
   const cleanPrefix = prefix.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 20) || 'id';
   const rand = Math.random().toString(36).slice(2, 10);

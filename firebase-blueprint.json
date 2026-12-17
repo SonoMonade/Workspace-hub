@@ -189,6 +189,64 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "RegistrationRequest": {
+      "title": "RegistrationRequest",
+      "description": "Self-service sign-up request submitted by a verified Google user awaiting workspace provisioning by the administrator.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "fullName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 200
+        },
+        "organization": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "requestedPreset": {
+          "type": "string",
+          "enum": ["essential", "business", "full"]
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "approved", "rejected"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "fullName",
+        "email",
+        "organization",
+        "requestedPreset",
+        "notes",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -203,6 +261,10 @@
     "/workspaces/{workspaceId}/boardItems/{itemId}": {
       "schema": { "$ref": "#/entities/BoardItem" },
       "description": "Operational daily board tasks, events, and reminders scoped to a client workspace."
+    },
+    "/registrationRequests/{userUid}": {
+      "schema": { "$ref": "#/entities/RegistrationRequest" },
+      "description": "User sign-up requests created upon registration and reviewed by the administrator."
     }
   }
 }

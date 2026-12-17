@@ -209,6 +209,50 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidRegistrationRequest(data, userUid) {
+      return data.keys().hasAll([
+          'uid',
+          'fullName',
+          'email',
+          'organization',
+          'requestedPreset',
+          'notes',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'fullName',
+          'email',
+          'organization',
+          'requestedPreset',
+          'notes',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && data.uid == userUid
+        && data.fullName is string
+        && data.fullName.size() >= 1
+        && data.fullName.size() <= 120
+        && data.email is string
+        && data.email.size() >= 3
+        && data.email.size() <= 200
+        && data.email == data.email.lower()
+        && data.organization is string
+        && data.organization.size() <= 120
+        && data.requestedPreset is string
+        && data.requestedPreset in ['essential', 'business', 'full']
+        && data.notes is string
+        && data.notes.size() <= 500
+        && data.status is string
+        && data.status in ['pending', 'approved', 'rejected']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     // Master Gate helper for subcollections under /workspaces/{workspaceId}
     function canAccessActiveWorkspace(workspaceId) {
       let wsPath = /databases/$(database)/documents/workspaces/$(workspaceId);
@@ -323,6 +367,57 @@ service cloud.firestore {
           && isValidId(itemId)
           && (isAdmin() || canAccessActiveWorkspace(workspaceId));
       }
+    }
+
+    // --- Collection 3: /registrationRequests/{userUid} ---
+    match /registrationRequests/{userUid} {
+      allow get: if isVerifiedUser()
+        && isValidId(userUid)
+        && (request.auth.uid == userUid || isAdmin());
+      allow list: if isVerifiedUser()
+        && (isAdmin() || existing().uid == request.auth.uid);
+      allow create: if isVerifiedUser()
+        && isValidId(userUid)
+        && userUid == request.auth.uid
+        && isValidRegistrationRequest(incoming(), userUid)
+        && incoming().email == userEmail()
+        && incoming().status == 'pending'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(userUid)
+        && isValidRegistrationRequest(incoming(), userUid)
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: User edits their own pending registration request
+          (
+            request.auth.uid == userUid
+            && existing().status == 'pending'
+            && incoming().status == 'pending'
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'fullName',
+              'organization',
+              'requestedPreset',
+              'notes',
+              'updatedAt'
+            ])
+          )
+          // Action: Admin reviews and approves/rejects registration request
+          || (
+            isAdmin()
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'status',
+              'notes',
+              'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isVerifiedUser()
+        && isValidId(userUid)
+        && (isAdmin() || request.auth.uid == userUid);
     }
   }
 }
