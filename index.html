@@ -1638,8 +1638,23 @@
 
     window.addEventListener('DOMContentLoaded', () => initData(false));
   </script>
-  <script src="./hub-tenant.bundle.js" defer></script>
   <script>
+    window.__loadHubFallback = function () {
+      if (window.__HUB_TENANT_BOOTED__ || window.__HUB_FALLBACK_LOADING__) return;
+      window.__HUB_FALLBACK_LOADING__ = true;
+      var s = document.createElement('script');
+      s.type = 'module';
+      s.src = './hub-tenant-fallback.mjs';
+      document.body.appendChild(s);
+    };
+  </script>
+  <script src="./hub-tenant.bundle.js" defer onerror="window.__loadHubFallback()"></script>
+  <script>
+    window.setTimeout(function () {
+      if (!window.__HUB_TENANT_BOOTED__) {
+        window.__loadHubFallback();
+      }
+    }, 2000);
     window.setTimeout(function () {
       if (!window.__HUB_TENANT_BOOTED__) {
         var body = document.getElementById('entryGateBody');
@@ -1652,7 +1667,7 @@
             '</div>';
         }
       }
-    }, 5000);
+    }, 8000);
   </script>
 </body>
 </html>

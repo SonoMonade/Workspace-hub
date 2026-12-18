@@ -49,6 +49,7 @@ async function ensureBundlesReady() {
         entryPoints: [entryPath],
         bundle: true,
         format: 'iife',
+        target: 'es2020',
         minify: true,
         write: false,
       });
@@ -99,7 +100,12 @@ async function startServer() {
   app.use(
     express.static(__dirname, {
       setHeaders: (res, filePath) => {
-        if (filePath.endsWith('.html') || filePath.endsWith('.bundle.js') || filePath.endsWith('sw.js')) {
+        if (
+          filePath.endsWith('.html') ||
+          filePath.endsWith('.bundle.js') ||
+          filePath.endsWith('.mjs') ||
+          filePath.endsWith('sw.js')
+        ) {
           res.setHeader('Cache-Control', 'no-store');
         }
       },
